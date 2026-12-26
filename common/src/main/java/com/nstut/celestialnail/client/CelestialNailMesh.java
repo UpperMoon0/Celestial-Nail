@@ -549,18 +549,18 @@ public final class CelestialNailMesh {
         for(int i=0;i<24;i++) {
             double a=(i/3)*2.399963+(i%3)*.37;
             Point c=radial(a,.115+.043*Math.sin(i*1.7),.07+(i/3)*.108+(i%3)*.036);
-            if(i%3!=0) beam(last,c,.00085,6,false,false);
+            if(i%3!=0) beam(last,c,.00155,6,false,false);
             if(i%3==1) {
-                double w=.007+(i%4)*.0015;
+                double w=.009+(i%4)*.002;
                 Point[] corners=new Point[8];
                 for(int j=0;j<8;j++) {
                     Point v=panel(a,(j&1)==0?-w:w,(j&2)==0?-w:w,(j&4)==0?-w:w);
                     corners[j]=c.add(p(.8*v.x-.6*v.y,.6*v.x+.8*v.y,v.z));
                     for(int bit=1;bit<=4;bit*=2)
-                        if((j&bit)!=0) beam(corners[j^bit],corners[j],.0017,6,false,false);
+                        if((j&bit)!=0) beam(corners[j^bit],corners[j],.0027,6,false,false);
                 }
             } else {
-                glint(c,.0035);
+                glint(c,.005);
             }
             last=c;
         }

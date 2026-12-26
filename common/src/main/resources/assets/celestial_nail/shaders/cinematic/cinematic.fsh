@@ -101,6 +101,29 @@ vec3 stormLight(vec3 sky,vec3 origin,vec3 ray,float limit) {
     return sky*trans+sum;
 }
 
+// Soft ellipsoids of scattered light, truncated at the first opaque surface.
+float halo(vec3 offset,vec3 ray,float limit,vec3 radii) {
+    vec3 v=ray/radii, q=offset/radii;
+    float t=-dot(q,v)/dot(v,v);
+    vec3 closest=q+t*v;
+    float width=inversesqrt(dot(v,v));
+    return exp(-dot(closest,closest))*smoothstep(-width,width,limit-t)*smoothstep(-width,width,t);
+}
+
+vec3 hoverLight(vec3 scene,vec3 origin,vec3 ray,float limit) {
+    float amount=Weather.z*smoothstep(151.,176.,Weather.x)*(1.-Weather.y);
+    if(amount<.001) return scene;
+    vec3 q=(origin-Storm.xyz)/Storm.w+vec3(0.,.98,0.);
+    float farT=limit/Storm.w;
+    float air=halo(q,ray,farT,vec3(.64,.69,.64));
+    float core=halo(q,ray,farT,vec3(.24,.37,.24));
+    float collar=halo(q-vec3(0.,.235,0.),ray,farT,vec3(.123,.145,.123));
+    float pulse=.94+.06*sin(Weather.x*.091);
+    vec3 light=vec3(.005,.22,.33)*air+vec3(.0,.53,.62)*core+vec3(.035,.19,.21)*collar;
+    vec3 lit=scene*(1.-air*vec3(.66,.39,.21))+pulse*light*(1.-scene*.69);
+    return mix(scene,lit,amount);
+}
+
 float density(vec3 p) {
     float age=Event.x;
     float radial=length(p.xz);
@@ -180,7 +203,10 @@ void main() {
         vec3 ray=normalize(end);
         float maxDistance=depth<.99999?length(end):4096.0;
 #endif
-        if(Weather.z>.001) rgb=stormLight(rgb,origin,ray,maxDistance);
+        if(Weather.z>.001) {
+            rgb=stormLight(rgb,origin,ray,maxDistance);
+            rgb=hoverLight(rgb,origin,ray,maxDistance);
+        }
         if(Event.w>.001 && Samples>0) {
         vec3 low=Center-origin+vec3(-DustPlume.z,-DustFront.w-DustFront.y,-DustPlume.z);
         vec3 high=Center-origin+vec3(DustPlume.z,DustPlume.w,DustPlume.z);
@@ -249,27 +275,34 @@ void main() {
             float fractures=(1.0-smoothstep(.006,.02,seam))*smoothstep(.025,.08,r)
                     *(1.0-smoothstep(.3,1.0,r));
             if(stage==0) {
-                // Backlit ejecta, flaring outwards along the ground at first contact.
-                float spoke=pow(max(0.,cos(13.*angle+sin(31.*angle))),12.);
-                float reach=.083+.10*spoke+.064*sin(5.*angle)*sin(5.*angle);
-                float x=abs(delta.x), y=delta.y;
-                float grain=billow(vec3(delta*52.,.7));
-                float wing=abs(y-.95*x*x+.007);
-                float spray=1.-smoothstep(.026,.032,wing+.069*x+.018*(grain-.5));
-                float spike=pow(max(0.,cos(angle*41.+sin(angle*17.))),24.);
-                reach+=spike*.23+.034*(grain-.5);
-                float blast=(1.-smoothstep(reach,reach+.006,r))*smoothstep(-.012,.0,delta.y);
-                blast=max(blast,spray);
-                float shaft=(1.-smoothstep(.007,.013,abs(delta.x)))*step(0.,delta.y);
-                float sparks=step(.76,l)*smoothstep(.045,.2,r);
-                impact=mix(ink,snow,max(max(blast,shaft),max(sparks,edge*.10)));
+                // A pair of sweeping pressure fronts frames the dark, edge-lit Nail.
+                float t=smoothstep(0.,1.2,Pulse.x);
+                float x=abs(delta.x)/(1.+.32*t), y=delta.y;
+                float rightSide=step(0.,delta.x);
+                float reach=mix(.36,.275,rightSide);
+                float u=x/reach;
+                float grain=billow(vec3(delta*83.,.7))-.5;
+                float rise=mix(.147*u*u,.28*u*u*u,rightSide);
+                float top=.06+rise+.021*u+.01*grain+.019*exp(-x*24.);
+                float low=-.009+.028*u+(rise+.043)*u*u+.018*grain;
+                float wing=smoothstep(low-.002,low+.002,y)*(1.-smoothstep(top,top+.002,y));
+                float ground=abs(y+.006-.022*x*x);
+                float rim=1.-smoothstep(.001,.003,ground+.006*x+.003*grain);
+                float slope=mix(.64,.52,rightSide);
+                float sliver=abs(y-slope*x+.016);
+                float streak=(1.-smoothstep(.001,.004,sliver+.009*x+.007*grain))*step(.07,x);
+                float spray=abs(y-mix(.22,.31,rightSide)*x+.009);
+                streak=max(streak,(1.-smoothstep(.001,.006,spray+.013*x+.012*grain))*step(.14,x));
+                float detail=edge*smoothstep(.35,.78,l)*(1.-smoothstep(.028,.08,x))*smoothstep(.02,.11,y);
+                float contour=detail*(.19+.81*smoothstep(.38,.72,billow(vec3(delta*31.,.3))));
+                impact=mix(ink,snow,max(max(wing,rim),max(streak,contour)));
             }
             else if(stage==1) impact=mix(rgb,vec3(1.0,.97,.86),max(tone,1.0-smoothstep(.16,.92,r)));
             else impact=rgb+gold*(.10+.72*tone+.25*edge)*exp(-r*2.);
             if(stage>=2) impact+=gold*fractures*.18;
             // A brief pressure ripple reinforces the flash without a persistent blur pass.
             float ring=exp(-pow(abs(r-(.08+Pulse.x*.045))/.035,2.0));
-            impact=mix(impact,snow,ring*.12);
+            if(stage>0) impact=mix(impact,snow,ring*.12);
         }
         rgb=mix(rgb,impact,amount);
     }
