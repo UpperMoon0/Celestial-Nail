@@ -9,6 +9,14 @@ import static com.nstut.celestialnail.client.CelestialNailMesh.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NailEffectsTest {
+    @Test void launchAndClosingEmblemFitTheirVerticalBounds() {
+        for(var face:PORTAL_BEAM)for(var p:List.of(face.a(),face.b(),face.c(),face.d()))
+            assertTrue(.014+p.y()*.45*.18>=-CelestialNailVisuals.LAUNCH_BELOW);
+        for(var mesh:List.of(PORTAL_HALO,PORTAL_RIM,PORTAL_SPARKS,PORTAL_CORE))
+            for(var f:mesh)for(var p:List.of(f.a(),f.b(),f.c(),f.d()))
+                assertTrue(.31*Math.sqrt(p.x()*p.x()+p.y()*p.y()+p.z()*p.z())<CelestialNailVisuals.SIGIL_ABOVE);
+    }
+
     @Test void removalFreezesFlightAndOnlyBreaksExposedStone() {
         assertEquals(NailEffects.yaw(280,40,-1,0),NailEffects.yaw(300,60,-1,20),.0001F);
         assertEquals(0,NailEffects.removal(96,204,0,72,32,30,-1,20).span());

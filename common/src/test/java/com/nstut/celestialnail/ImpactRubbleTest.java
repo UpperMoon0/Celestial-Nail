@@ -11,6 +11,22 @@ class ImpactRubbleTest {
         return Math.sqrt(p.x()*p.x()+p.y()*p.y()+p.z()*p.z());
     }
 
+    @Test void tinyHighPowerNailStillContainsAllAirborneStone() {
+        for(float scale:new float[]{.1F,1,4}) {
+            float height=CelestialNailVisuals.height(scale);
+            for(var piece:ImpactRubble.PIECES) {
+                for(int age=0;age<ImpactRubble.END;age++) {
+                    var m=ImpactRubble.motion(piece,age,512,height);
+                    if(m==null)continue;
+                    for(var f:piece.faces()) {
+                        assertTrue(m.apply(f.a()).y()<=CelestialNailVisuals.impactAbove(height));
+                    }
+                }
+            }
+        }
+        assertTrue(CataclysmTimeline.shockRadius(70)*.94/.9<CelestialNailVisuals.IMPACT_RADIUS);
+    }
+
     @Test void closedChippedSolidsHavePlanarFacesAndSquareTexels() {
         for(var piece:ImpactRubble.PIECES) {
             var edges=new java.util.HashMap<List<Point>,Integer>();

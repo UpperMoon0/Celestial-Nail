@@ -26,6 +26,13 @@ public final class CelestialNailVisuals {
     public static float emergenceOffset(float portalOffset, float age) {
         return portalOffset * (1-emergence(age));
     }
+    // Geometry extents only. Screen-space storm and dust never drive entity culling.
+    public static final double LAUNCH_BELOW=.12, SIGIL_ABOVE=.5;
+    public static final double IMPACT_RADIUS=784; // Outside edge of the last shock annulus.
+    public static double impactAbove(double height) {
+        // Ejecta lift scales with power independently of the model, up to 2.5x.
+        return Math.max(160,height*5);
+    }
     /** Conservative camera-space depth bound for the entire tall body, not just its crown. */
     public static double bodyFarPlane(double horizontalDistance, double cameraY, double tipY, double height) {
         double vertical=Math.max(Math.abs(tipY-cameraY),Math.abs(tipY+height-cameraY));
