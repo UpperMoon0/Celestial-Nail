@@ -27,11 +27,11 @@ meta=dict(item.split('=') for item in header[2:].split());height=float(meta['hei
 rows=np.loadtxt(meshfile,dtype=np.float32)
 verts=[];pulseverts=[]
 for face_index,row in enumerate(rows):
-    mat,shade=int(row[0]),float(row[1]);points=row[2:].reshape(4,3)
+    mat,shade=int(row[0]),float(row[1]);points=row[2:14].reshape(4,3)
     seed=(struct.unpack('I',np.float32(points[0,0]*np.float32(17)+points[0,1]*np.float32(31)+points[0,2]*np.float32(47)).tobytes())[0]&0x7fffffff)%251
     normal=np.cross(points[1]-points[0],points[2]-points[0]);normal/=max(np.linalg.norm(normal),1e-12)
     for i in [0,1,2,0,2,3]:
-        u,v=[(0,0),(1,0),(1,1),(0,1)][i]
+        u,v=row[15:23].reshape(4,2)[i] if len(row)>=23 else [(0,0),(1,0),(1,1),(0,1)][i]
         if mat in (3,4,6):uv=(2+mat+u*.9,seed+v*.9)
         else:uv=((mat*16+.5+u*15)/128,(.5+v*15)/16)
         verts.append([*points[i],shade,shade,shade,1,*uv])

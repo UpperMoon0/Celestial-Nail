@@ -10,11 +10,87 @@ public final class CelestialNailMesh {
         Point sub(Point b) { return p(x - b.x, y - b.y, z - b.z); }
         Point mul(double s) { return p(x * s, y * s, z * s); }
         Point cross(Point b) { return p(y*b.z-z*b.y, z*b.x-x*b.z, x*b.y-y*b.x); }
+        float dot(Point b) { return x*b.x + y*b.y + z*b.z; }
         Point unit() { return mul(1.0 / Math.sqrt(x*x+y*y+z*z)); }
     }
-    public record Face(Point a, Point b, Point c, Point d, Point normal, int material, float shade) {
+    public record Face(Point a, Point b, Point c, Point d, Point normal, int material, float shade,
+                       Mapping mapping) {
+        public Face(Point a, Point b, Point c, Point d, Point normal, int material, float shade) {
+            this(a,b,c,d,normal,material,shade,null);
+        }
         public boolean emissive() { return material >= 3; }
+        public Face textured() {
+            return new Face(a,b,c,d,normal,material,shade,Mapping.forPlane(this));
+        }
+        public float u(Point point, float fallback) {
+            return mapping == null ? fallback : mapping.u(point);
+        }
+        public float v(Point point, float fallback) {
+            return mapping == null ? fallback : mapping.v(point);
+        }
     }
+
+    // Tile centers span 15 intervals. Use orthonormal axes so a sloped surface
+    // receives exactly the same texel density as a vertical or horizontal one.
+    public static final float PIXEL = 1f / 16;
+    public record Mapping(Point across, Point up, float left, float bottom) {
+        private static Mapping forPlane(Face f) {
+            Point n = f.normal();
+            Point axis = Math.abs(n.y()) > .999 ? p(0,0,-1) : p(0,1,0);
+            Point across = axis.cross(n).unit();
+            Point up = n.cross(across).unit();
+            return new Mapping(across, up, origin(f,across), origin(f,up));
+        }
+
+        // Snap translations to whole texels so adjoining coplanar faces agree.
+        private static float origin(Face f, Point axis) {
+            float min = Math.min(Math.min(axis.dot(f.a),axis.dot(f.b)),Math.min(axis.dot(f.c),axis.dot(f.d)));
+            return (float)Math.floor(min / PIXEL) * PIXEL;
+        }
+
+        float u(Point point) { return (across.dot(point) - left) / (15 * PIXEL); }
+        float v(Point point) { return (up.dot(point) - bottom) / (15 * PIXEL); }
+    }
+
+    private static List<Face> texturedMesh(List<Face> raw) {
+        List<Face> result = new ArrayList<>();
+        for (Face f : raw) {
+            Point delta = f.d.sub(f.a);
+            if (Math.abs(delta.dot(f.normal)) > .000001 || tooLong(f.a,f.b,f.c,f.d)) {
+                triangle(result,f.a,f.b,f.c,f);
+                if (!f.c.equals(f.d)) triangle(result,f.a,f.c,f.d,f);
+            } else {
+                result.add(f.textured());
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static boolean tooLong(Point... points) {
+        // Leave one pixel of headroom for origin snapping and roundoff.
+        for (int i = 0; i < points.length; i++) {
+            for (int j = 0; j < i; j++) {
+                Point edge = points[i].sub(points[j]);
+                if (edge.dot(edge) > .86 * .86) return true;
+            }
+        }
+        return false;
+    }
+
+    // Bisect oversized facets at bake time. Nothing wraps into the next material.
+    private static void triangle(List<Face> result, Point a, Point b, Point c, Face source) {
+        if (tooLong(a,b,c)) {
+            Point ab = a.add(b).mul(.5), bc = b.add(c).mul(.5), ca = c.add(a).mul(.5);
+            triangle(result,a,ab,ca,source);
+            triangle(result,ab,b,bc,source);
+            triangle(result,ca,bc,c,source);
+            triangle(result,ab,bc,ca,source);
+        } else {
+            Point n = b.sub(a).cross(c.sub(a)).unit();
+            result.add(new Face(a,b,c,c,n,source.material,source.shade).textured());
+        }
+    }
+
     private static final int IVORY = 0, GOLD = 1, STONE = 2, BLUE = 3, CYAN = 4;
     public static final List<Face> BODY;
     public static final List<Face> SHARDS;
@@ -22,19 +98,31 @@ public final class CelestialNailMesh {
     public static final List<Face> DEBRIS, SHOCK_SURFACE, IMPACT_COLUMN;
     public static final float HEIGHT;
     private final List<Face> faces = new ArrayList<>();
+    private static final double STEP = Math.PI / 4;
+    private static final double RADIUS = .455;
+    private static final double FLAT = RADIUS * Math.cos(STEP / 2);
+    private static final double SHOULDER = 4.84;
+    private static final double NECK = 6.48;
+    private static final double FLARE = (.625 - RADIUS) * Math.cos(STEP / 2) / (NECK - SHOULDER);
+    // Shared corner samples keep the luminous fault continuous across the eight plates.
+    private static final double[] BREAK = {.94, 1.12, .82, 1.24, .90, 1.05, 1.19, .89};
+    private static final double[] FAULT = {2.12, 1.96, 1.71, 1.86, 2.02, 2.13, 1.84, 2.06};
+    private static final double[][] KITE = {{0,-1},{1,0},{0,1},{-1,0}};
+    private static final double[][] DROP = {{0,-1},{.72,-.24},{1,.28},{.76,.71},
+            {0,1},{-.76,.71},{-1,.28},{-.72,-.24}};
     static {
         CelestialNailMesh model = new CelestialNailMesh();
         model.build();
-        BODY = List.copyOf(model.faces);
+        BODY = texturedMesh(model.faces);
         HEIGHT = (float) BODY.stream().flatMap(f -> java.util.stream.Stream.of(f.a(),f.b(),f.c(),f.d()))
                 .mapToDouble(Point::y).max().orElseThrow();
         model.faces.clear();
         for (int i = 0; i < 15; i++) {
             double a = i * 2.399963;
             double r = .61 + (i % 3) * .12;
-            model.floatingShard(p(Math.cos(a)*r, .28 + (i%5)*.30, Math.sin(a)*r),.073+(i%3)*.018,a);
+            model.floatingShard(p(Math.cos(a)*r, .28 + (i%5)*.30, Math.sin(a)*r),.044+(i%3)*.013,a);
         }
-        SHARDS = List.copyOf(model.faces);
+        SHARDS = texturedMesh(model.faces);
         model.faces.clear(); model.portalDisc(); PORTAL_CORE=List.copyOf(model.faces);
         model.faces.clear();
         model.portalBand(.965,1.005,.008,7); model.portalBand(1.006,1.035,.009,6);
@@ -118,36 +206,6 @@ public final class CelestialNailMesh {
         for(int i=0;i<xy.length-2;i+=2)
             beam(panel(angle,xy[i],xy[i+1],depth),panel(angle,xy[i+2],xy[i+3],depth),width,mat,i==0,i==xy.length-4);
     }
-    private void jewel(double angle,double y,double width,double height,double depth) {
-        if (height > .45) {
-            // Broad shoulders and tapered feet give the large windows their lancet silhouette.
-            double[][] outline={{0,.5},{-.26,.36},{-.44,.16},{-.47,-.03},{-.31,-.31},{0,-.5},{.31,-.31},{.47,-.03},{.44,.16},{.26,.36}};
-            Point center=panel(angle,0,y,depth+.036);
-            for(int i=0;i<outline.length;i++) {
-                int j=(i+1)%outline.length;
-                Point a=panel(angle,outline[i][0]*width,y+outline[i][1]*height,depth);
-                Point b=panel(angle,outline[j][0]*width,y+outline[j][1]*height,depth);
-                tri(a,b,center,i==6?CYAN:BLUE);
-                beam(a,b,.037,GOLD);
-                beam(a.add(panel(angle,0,0,.009)),b.add(panel(angle,0,0,.009)),.016,IVORY);
-                if(i==2 || i==7) beam(a,center,.0035,CYAN);
-            }
-            // Animated glints are shaded on the glass; only structural facet veins use geometry.
-            return;
-        }
-        diamond(angle,y,width,height,depth);
-    }
-    private void diamond(double angle,double y,double width,double height,double depth) {
-        Point top=panel(angle,0,y+height/2,depth), right=panel(angle,width/2,y,depth);
-        Point bottom=panel(angle,0,y-height/2,depth), left=panel(angle,-width/2,y,depth);
-        Point center=panel(angle,0,y,depth+.06);
-        tri(top,left,center,BLUE); tri(left,bottom,center,BLUE);
-        tri(bottom,right,center,CYAN); tri(right,top,center,BLUE);
-        beam(top,right,.024,GOLD); beam(right,bottom,.024,GOLD);
-        beam(bottom,left,.024,GOLD); beam(left,top,.024,GOLD);
-        beam(top,center,.006,CYAN); beam(bottom,center,.006,CYAN);
-    }
-    /** Tilted, illuminated cube fragments, matching the reference's floating crystal debris. */
     private void floatingShard(Point center,double size,double angle) {
         Point[] v=new Point[8];
         double ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(.48),sp=Math.sin(.48);
@@ -169,175 +227,175 @@ public final class CelestialNailMesh {
             beam(a,b,.007,CYAN); beam(a,bottom,.006,CYAN);
         }
     }
-    /** Broad beveled stone ribs with a narrow aged-metal border, rather than wire tracery. */
-    private void molding(double angle,double depth,double width,double... xy) {
-        path(angle,depth,width,GOLD,xy);
-        path(angle,depth+.014,width*.55,IVORY,xy);
-    }
-    private static double shaftDepth(double y) {return (.38+.08*(y-1.45)/5.1)*Math.cos(Math.PI/8);}
+
     private void build() {
-        // The intact limestone starts above the fractures; no pale core fills the blue cracks below.
-        for(int band=0;band<8;band++) {
-            double lo=2.87+3.68*band/8,hi=2.87+3.68*(band+1)/8;
-            ring(lo,hi,.38+.08*(lo-1.45)/5.1,.38+.08*(hi-1.45)/5.1,IVORY);
+        crystalPoint();
+        for (int i = 0; i < 8; i++) {
+            shaft(i);
+            tracery(i * STEP, i % 2 == 0);
         }
-        crystalHeart();
-        for(int i=0;i<8;i++) {
-            double a=i*Math.PI/4, broken=2.25+(i%4)*.14;
-            double end=.53+(i%3)*.20;
-            // Each long casing finger breaks at a different height and angle.
-            int count=2+i%2;
-            for(int section=0;section<count;section++) {
-                double lo=end+(broken-end)*Math.pow(section/(double)count,.85);
-                double hi=end+(broken-end)*Math.pow((section+1)/(double)count,.85)-.027;
-                double depth=.355+section*.019;
-                double tilt=((i+section)%3-1)*.055;
-                Point[] outline={panel(a,-.145,lo+.07,depth),panel(a,-.154,hi-.015+tilt,depth),
-                    panel(a,-.065,hi+.045+tilt,depth),panel(a,.018,hi-.025,depth),
-                    panel(a,.150,hi+.04-tilt,depth),panel(a,.14,lo+.09,depth),panel(a,.04,lo-.035,depth+.007)};
-                Point middle=panel(a,0,(lo+hi)/2,depth+.009);
-                for(int j=0;j<outline.length;j++) {
-                    Point x=outline[j],y=outline[(j+1)%outline.length];
-                    tri(x,y,middle,STONE);
-                    face(y,x,x.mul(.94).add(p(0,x.y()*.06,0)),y.mul(.94).add(p(0,y.y()*.06,0)),STONE);
-                    if(j>0&&j<4)beam(x,y,.006,CYAN);
-                }
-            }
-            // A chipped limestone transition sits above each dark finger, with a narrow blue break.
-            double d=shaftDepth(2.65)+.008;
-            Point[] edge={panel(a,-.155,broken+.07,d),panel(a,-.067,broken+.13,d),
-                panel(a,.017,broken+.045,d),panel(a,.15,broken+.11,d)};
-            for(int j=0;j<3;j++) {
-                Point left=panel(a,-.155+j*.305/3,2.89,shaftDepth(2.89));
-                Point right=panel(a,-.155+(j+1)*.305/3,2.89,shaftDepth(2.89));
-                face(edge[j],edge[j+1],right,left,IVORY);
-                beam(edge[j],edge[j+1],.006,CYAN);
-            }
-            // Recessed-looking blue seams and fine metal arrises continue almost to the tip.
-            path(a,.408,.012,GOLD,-.146,broken+.09,-.146,4.95,-.10,5.22);
-            path(a,.408,.012,GOLD,.146,broken+.09,.146,4.95,.10,5.22);
-            path(a,.418,.007,CYAN,0,broken+.05,0,3.04);
-            path(a,.423,.007,CYAN,0,3.48,0,4.92,.04,5.08);
-            diamond(a,3.26,.135,.43,.432);
-            // Ogee-shaped double arches surround the blue lancets and meet in a long central diamond.
-            molding(a,.459,.047,-.18,6.46,-.145,6.37,-.085,6.23,0,6.02,.09,5.78,.14,5.55,.10,5.31,0,5.02);
-            molding(a,.459,.047,.18,6.46,.145,6.37,.085,6.23,0,6.02,-.09,5.78,-.14,5.55,-.10,5.31,0,5.02);
-            molding(a,.467,.031,-.17,6.44,0,6.27,.17,6.44);
-            jewel(a,6.01,.275,.85,.477);
-            diamond(a,5.36,.175,.56,.477);
-            jewel(a,4.96,.095,.29,.451);
-            // Sparse small weathering, not a noisy repeated wood-like grain.
-            path(a,shaftDepth(4.3)+.004,.004,STONE,-.11,4.55,-.055,4.48,-.075,4.38,.015,4.26);
-            path(a,shaftDepth(3.9)+.004,.003,STONE,.11,3.92,.07,3.86,.095,3.80);
-        }
-        // Broad stone collar with a fine metal reveal, matching the reference's pale horizontal lip.
-        ring(6.44,6.52,.48,.58,GOLD);
-        ring(6.52,6.59,.58,.71,IVORY);
-        ring(6.59,6.68,.71,.71,IVORY);
-        ring(6.68,6.70,.714,.69,GOLD);
-        ring(6.70,6.76,.70,.65,IVORY);
-        // The crown has the same broad drum silhouette as the concept, with a stone top and azure rim.
-        ring(6.76,7.37,.575,.535,STONE);
-        ring(7.37,7.42,.535,.52,GOLD);
-        ring(7.42,7.445,.52,.50,BLUE);
-        for(int i=0;i<8;i++) {
-            double a=i*Math.PI/4;
-            jewel(a,7.11,.395,.61,.549);
-            molding(a,.571,.043,-.218,7.44,-.212,7.27,-.18,7.06,-.12,6.91,0,6.79,.12,6.91,.18,7.06,.212,7.27,.218,7.44);
-            path(a,.596,.018,GOLD,-.15,7.43,-.065,7.39,0,7.24,.065,7.39,.15,7.43);
-            diamond(a,6.88,.082,.17,.583);
-            // Short crown pins cap the ribs instead of a continuous pointed fence.
-            beam(panel(a,0,7.40,.547),panel(a,0,7.49,.547),.056,STONE);
-            beam(panel(a,0,7.465,.553),panel(a,0,7.48,.553),.061,GOLD);
-        }
-        stoneCrownCap();
-        ring(7.44,7.56,.10,.10,STONE);
-        ring(7.515,7.54,.12,.12,GOLD);
-        ring(7.56,7.62,.12,.12,IVORY);
-        // Asymmetric rear platform: lower than the crown, broader and swept farther backward.
-        petal(-.22,.90,7.35,.80); petal(-.02,1.10,7.53,.57); petal(.20,1.03,7.46,1.05);
+        ring(SHOULDER, NECK, RADIUS, .625, IVORY);
+        ring(NECK, 6.54, .625, .703, GOLD);
+        ring(6.54, 6.61, .703, .748, IVORY);
+        ring(6.61, 6.68, .748, .748, IVORY);
+        ring(6.68, 6.705, .748, .731, GOLD);
+        ring(6.705, 6.76, .731, .653, IVORY);
+        crown();
     }
-    /** Uneven polygonal stone fragments; bisector-clipped cells avoid a radial pizza-slice cap. */
-    private void stoneCrownCap() {
-        double[][] sites={{-.29,-.19},{-.02,-.30},{.24,-.23},{-.31,.09},{-.08,-.02},{.21,.04},{-.12,.29},{.19,.29}};
-        for(int cell=0;cell<sites.length;cell++) {
-            List<double[]> polygon=new ArrayList<>();
-            for(int i=0;i<8;i++){double a=(i-.5)*Math.PI/4;polygon.add(new double[]{Math.sin(a)*.496,Math.cos(a)*.496});}
-            for(int j=0;j<sites.length;j++)if(j!=cell) {
-                double nx=sites[j][0]-sites[cell][0],nz=sites[j][1]-sites[cell][1];
-                double limit=(sites[j][0]*sites[j][0]+sites[j][1]*sites[j][1]-sites[cell][0]*sites[cell][0]-sites[cell][1]*sites[cell][1])/2;
-                List<double[]> clipped=new ArrayList<>();
-                for(int i=0;i<polygon.size();i++) {
-                    double[] a=polygon.get(i),b=polygon.get((i+1)%polygon.size());
-                    double da=a[0]*nx+a[1]*nz-limit,db=b[0]*nx+b[1]*nz-limit;
-                    if(da<=0)clipped.add(a);
-                    if((da<=0)!=(db<=0)){double t=da/(da-db);clipped.add(new double[]{a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])});}
-                }
-                polygon=clipped;
-            }
-            double y=7.449+(cell%3)*.005;
-            Point middle=p(sites[cell][0],y,sites[cell][1]);
-            for(int i=0;i<polygon.size();i++) {
-                double[] a=polygon.get(i),b=polygon.get((i+1)%polygon.size());
-                Point x=p(a[0]*.99+sites[cell][0]*.01,y,a[1]*.99+sites[cell][1]*.01);
-                Point z=p(b[0]*.99+sites[cell][0]*.01,y,b[1]*.99+sites[cell][1]*.01);
-                tri(x,z,middle,IVORY);
-                Face f=faces.remove(faces.size()-1);
-                faces.add(new Face(f.a,f.b,f.c,f.d,f.normal,f.material,.74F+(cell%4)*.04F));
-                beam(x,z,.002,STONE,false,false);
+
+    private void shaft(int i) {
+        double angle = i * STEP;
+        int next = (i + 1) % 8;
+        double w = RADIUS * Math.sin(STEP / 2);
+        double s = i % 2 == 0 ? 1 : -1;
+        double[] x = {-w, -.079, -.052, .044, .072, w};
+        double[] edge = {BREAK[i], BREAK[i] + .07*s, .97, .91, 1.04, BREAK[next]};
+        double[] crack = {FAULT[i], FAULT[i] - .06, FAULT[i] - .15*s,
+                FAULT[next] + .08*s, FAULT[next] + .03, FAULT[next]};
+        for (int j = 1; j < x.length; j++) {
+            Point a = panel(angle, x[j-1], edge[j-1], FLAT);
+            Point b = panel(angle, x[j], edge[j], FLAT);
+            Point c = panel(angle, x[j], crack[j], FLAT);
+            Point d = panel(angle, x[j-1], crack[j-1], FLAT);
+            Point gap = p(0, .026, 0);
+            // Keep the long central part of each plate on one tile, even at a jagged break.
+            face(a, b, panel(angle,x[j],1.28,FLAT), panel(angle,x[j-1],1.28,FLAT), IVORY);
+            face(panel(angle,x[j-1],1.55,FLAT), panel(angle,x[j],1.55,FLAT), c, d, IVORY);
+            face(d, c, c.add(gap), d.add(gap), BLUE);
+            face(d.add(gap), c.add(gap), panel(angle, x[j], 2.45, FLAT),
+                    panel(angle, x[j-1], 2.45, FLAT), IVORY);
+            face(b, a, panel(angle,x[j-1]*.72,a.y(),FLAT*.72), panel(angle,x[j]*.72,b.y(),FLAT*.72), STONE);
+        }
+        face(panel(angle,-w,1.28,FLAT), panel(angle,w,1.28,FLAT),
+                panel(angle,w,1.55,FLAT), panel(angle,-w,1.55,FLAT), IVORY);
+        double rowHeight = (SHOULDER - 2.45) / 4;
+        for (int row = 0; row < 4; row++) {
+            double y = 2.45 + row * rowHeight;
+            face(panel(angle,-w,y,FLAT), panel(angle,w,y,FLAT),
+                    panel(angle,w,y+rowHeight,FLAT), panel(angle,-w,y+rowHeight,FLAT), IVORY);
+        }
+        path(angle, FLAT+.002, .018, BLUE, -.079,crack[1], -.079,1.54, .034*s,1.46, .034*s,.99);
+        if (i % 2 == 0) {
+            path(angle, FLAT+.003, .012, BLUE, 0,3.66, 0,4.71);
+            inset(angle, 3.42, .136, .24, FLAT, 0, KITE);
+            inset(angle, 4.77, .032, .042, FLAT, 0, KITE);
+        } else {
+            for (int sign : new int[]{-1,1}) {
+                path(angle, FLAT+.002, .015, BLUE, sign*.072,sign > 0 ? crack[4] : crack[1], sign*.072,3.03,
+                        sign*.111,3.11, sign*.111,4.61, sign*.039,4.83);
             }
         }
     }
-    private void crystalHeart() {
-        double[] levels={.0,.27,.57,.96,1.35,1.78,2.24,2.82};
-        double[] radii={0,.16,.29,.375,.36,.345,.333,.325};
-        for(int layer=0;layer<levels.length-1;layer++) {
-            for(int i=0;i<8;i++) {
-                double a=(i-.5)*Math.PI/4,b=(i+.5)*Math.PI/4;
-                Point lo=radial(a,radii[layer],levels[layer]);
-                Point right=radial(b,radii[layer],levels[layer]);
-                Point hi=radial(b,radii[layer+1],levels[layer+1]);
-                Point left=radial(a,radii[layer+1],levels[layer+1]);
-                if(layer==0) {
-                    tri(lo,hi,left,i%5==0?CYAN:BLUE);
-                    beam(lo,left,.005,CYAN);
-                } else {
-                    Point center=radial((a+b)/2,(radii[layer]+radii[layer+1])*.49,(levels[layer]+levels[layer+1])/2);
-                    tri(lo,right,center,BLUE); tri(right,hi,center,i%5==0?CYAN:BLUE);
-                    tri(hi,left,center,BLUE); tri(left,lo,center,i%5==2?CYAN:BLUE);
-                    beam(lo,center,.004,CYAN); beam(hi,center,.004,CYAN);
-                }
+
+    private void crystalPoint() {
+        for (int i = 0; i < 8; i++) {
+            Point a = heel(i), b = heel((i+1)%8);
+            Point c = radial((i+.5)*STEP,.425,1.32);
+            Point d = radial((i-.5)*STEP,.425,1.32);
+            tri(b, a, p(0,0,0), i == 1 || i == 5 ? CYAN : BLUE);
+            tri(a,b,d,i == 3 || i == 7 ? CYAN : BLUE);
+            tri(d,b,c,i % 3 == 0 ? CYAN : BLUE);
+            tri(d,c,p(0,1.32,0),BLUE);
+        }
+    }
+
+    private static Point heel(int i) {
+        return radial((i-.5)*STEP+.15, .32+.034*(i%3), .26+.075*((i*3)%5));
+    }
+
+    // Follow the backing slope so upper edges stay seated on the flared capital.
+
+    private void inset(double angle, double y, double w, double h, double depth, double slope,
+                       double[][] shape) {
+        Point center = panel(angle, 0, y, depth + .052);
+        double[] size = {1,.92,.79,.73};
+        double[] lift = {0,.021,.029,.022};
+        int[] material = {STONE,GOLD,STONE};
+        Point[][] loops = new Point[size.length][shape.length];
+        for (int k = 0; k < size.length; k++) {
+            for (int j = 0; j < shape.length; j++) {
+                double dy = shape[j][1]*h*size[k];
+                loops[k][j] = panel(angle, shape[j][0]*w*size[k], y+dy, depth+slope*dy+lift[k]);
+            }
+        }
+        for (int j = 0; j < shape.length; j++) {
+            int next = (j+1)%shape.length;
+            for (int k = 0; k < material.length; k++) {
+                face(loops[k][j], loops[k][next], loops[k+1][next], loops[k+1][j], material[k]);
+            }
+            tri(loops[3][j], loops[3][next], center, j == 0 || j == shape.length-1 ? CYAN : BLUE);
+        }
+    }
+
+    private static double depthAt(double y) {
+        return FLAT + (y-SHOULDER)*FLARE;
+    }
+
+    private void tracery(double angle, boolean window) {
+        if (window) {
+            inset(angle, 6.035, .207, .427, depthAt(6.035), FLARE, DROP);
+            inset(angle, 5.43, .132, .182, depthAt(5.43), FLARE, KITE);
+            inset(angle, 5.05, .094, .202, depthAt(5.05), FLARE, DROP);
+        } else {
+            inset(angle, 5.47, .193, .48, depthAt(5.47), FLARE, KITE);
+            inset(angle, 5.47, .073, .177, depthAt(5.47)+.033, FLARE, KITE);
+        }
+        for (int sign : new int[]{-1,1}) {
+            double[] ys = window ? new double[]{4.87,5.24,5.61,6.14,6.37,6.49}
+                                 : new double[]{4.97,5.47,5.95,6.28,6.49};
+            double[] xs = window ? new double[]{.150,.056,.151,.213,.157,.046}
+                                 : new double[]{.012,.198,.081,.121,.222};
+            for (int j = 1; j < ys.length; j++) {
+                Point a = panel(angle,sign*xs[j-1],ys[j-1],depthAt(ys[j-1])+.006);
+                Point b = panel(angle,sign*xs[j],ys[j],depthAt(ys[j])+.006);
+                beam(a,b,.032,STONE);
+                Point offset = radial(angle,.021,0);
+                beam(a.add(offset),b.add(offset),.017,GOLD);
             }
         }
     }
-    private void petal(double angle,double length,double peak,double width) {
-        double[][] xy={{-.10,0},{-.29,.30},{-.35,.55},{-.33,.73},{-.24,.90},{-.10,1},
-                {.04,.98},{.22,.86},{.33,.66},{.34,.44},{.25,.22},{.10,0}};
-        Point[] rim=new Point[xy.length],inner=new Point[xy.length],under=new Point[xy.length];
-        for(int i=0;i<xy.length;i++) {
-            double t=xy[i][1], y=6.76+(peak-6.76)*t;
-            rim[i]=panel(angle,xy[i][0]*width,y,.43+length*t);
-            inner[i]=panel(angle,xy[i][0]*width*.79,6.81+(peak-6.86)*t,.43+length*t-.025);
-            under[i]=rim[i].sub(p(0,.085,0));
+
+    private void crown() {
+        double[] heights = {7.24,7.31,7.51,7.43,7.28,7.22,7.32,7.27};
+        for (int i = 0; i < 8; i++) {
+            int j = (i+1)%8;
+            double a = (i-.5)*STEP, b = a+STEP;
+            Point left = radial(a,.59,heights[i]), right = radial(b,.59,heights[j]);
+            Point innerLeft = radial(a,.396,heights[i]-.064);
+            Point innerRight = radial(b,.396,heights[j]-.064);
+            face(radial(a,.59,6.76),radial(b,.59,6.76),right,left,IVORY);
+            face(left,right,innerRight,innerLeft,STONE);
+            tri(innerLeft,innerRight,p(0,7.28,0),i%3==0 ? CYAN : BLUE);
+            double depth = .59*Math.cos(STEP/2);
+            inset(i*STEP, 7.012, .208, .224, depth, 0, i%2==0 ? DROP : KITE);
+            for (int sign : new int[]{-1,1}) {
+                path(i*STEP,depth+.007,.026,GOLD, 0,6.776,sign*.158,6.91,sign*.225,7.20);
+            }
         }
-        Point middle=panel(angle,0,6.79+(peak-6.79)*.45,.43+length*.48);
-        for(int i=0;i<rim.length;i++) {
-            int j=(i+1)%rim.length;
-            face(rim[i],rim[j],inner[j],inner[i],IVORY);
-            tri(inner[i],inner[j],middle,IVORY);
-            face(under[j],under[i],rim[i],rim[j],IVORY);
-            tri(under[j],under[i],middle.sub(p(0,.12,0)),IVORY);
-            beam(rim[i],rim[j],.012,GOLD);
-            beam(inner[i],inner[j],.015,IVORY);
-        }
-        beam(panel(angle,0,6.71,.43),panel(angle,0,peak-.13,.40+length*.90),.017,STONE);
-        beam(inner[2],middle,.003,STONE,false,false);
-        beam(middle,inner[7],.003,STONE,false,false);
-        for(int i=1;i<4;i++) {
-            beam(middle.sub(p(0,.1,0)),under[i],.018,IVORY);
-            beam(middle.sub(p(0,.1,0)),under[rim.length-1-i],.018,IVORY);
+        // A single chipped overhang, with a stepped underside and a narrow gilt edge.
+        double[] x = {.49,.63,.76,.91,1.13};
+        double[] top = {7.39,7.53,7.54,7.59,7.62};
+        double[] base = {6.77,6.83,7.19,7.37,7.56};
+        double[] width = {.32,.30,.25,.19,.084};
+        for (int i = 1; i < x.length; i++) {
+            int j = i-1;
+            for (int s : new int[]{-1,1}) {
+                Point a = p(x[j],base[j],s*width[j]), b = p(x[i],base[i],s*width[i]);
+                Point c = p(x[i],top[i],s*width[i]), d = p(x[j],top[j],s*width[j]);
+                if (s > 0) face(a,b,c,d,IVORY);
+                else face(d,c,b,a,IVORY);
+                beam(a,b,.022,GOLD);
+                if (i == x.length-1 && s > 0)
+                    face(b,p(x[i],base[i],-width[i]),p(x[i],top[i],-width[i]),c,IVORY);
+            }
+            face(p(x[j],top[j],width[j]),p(x[i],top[i],width[i]),
+                    p(x[i],top[i],-width[i]),p(x[j],top[j],-width[j]),IVORY);
+            beam(p(x[j],base[j]-.006,0),p(x[i],base[i]-.006,0),.039,IVORY);
+            face(p(x[j],base[j],-width[j]),p(x[i],base[i],-width[i]),
+                    p(x[i],base[i],width[i]),p(x[j],base[j],width[j]),STONE);
         }
     }
+
     private static double starRadius(double angle) {
         // Astroid aperture: four sharp cusps with concave shoulders, like a slit in the sky.
         double sum=Math.pow(Math.abs(Math.cos(angle)),2.0/3)+Math.pow(Math.abs(Math.sin(angle)),2.0/3);

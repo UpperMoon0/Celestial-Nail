@@ -33,7 +33,7 @@ def render(box, yaw, pitch, center, scale):
         alpha=row[14] if len(row)>14 else 1
         v=(points-np.array(center))@rot.T
         v[:,0]=v[:,0]*scale+w/2; v[:,1]=h/2-v[:,1]*scale
-        uv=np.array([[0,0],[15,0],[15,15],[0,15]],float)
+        uv=row[15:23].reshape(4,2)*15 if len(row)>=23 else np.array([[0,0],[15,0],[15,15],[0,15]],float)
         for ids in [(0,1,2),(0,2,3)]:
             p=v[list(ids)]; tex=uv[list(ids)]
             lo=np.maximum(np.floor(p[:,:2].min(axis=0)).astype(int),0)
@@ -61,16 +61,16 @@ def contact_sheet():
     draw.text((35,20),'CELESTIAL NAIL / MODEL REVIEW',font=font,fill=(39,48,61))
     draw.text((35,54),'Actual entity geometry + nearest-neighbor game atlas / neutral daylight / offline render',font=small,fill=(74,87,103))
     for i,(angle,title) in enumerate([(math.pi,'FRONT'),(0,'BACK'),(math.pi/2,'LEFT'),(-math.pi/2,'RIGHT')]):
-        render((20+i*325,98,315,1160),angle,0,(0,3.80,.42),132)
+        render((20+i*325,98,315,1160),angle,0,(0,3.80,0),132)
         draw.text((40+i*325,1270),title,font=small,fill=(44,63,78))
-    render((1340,98,810,430),2.2,.18,(0,7.13,.54),315)
-    draw.text((1360,540),'CROWN / BEVELED TRACERY / REAR PLATFORM',font=small,fill=(44,63,78))
-    render((1340,580,395,340),0,-math.pi/2,(0,7.42,.32),130)
-    render((1755,580,395,340),0,math.pi/2,(0,0,.32),130)
+    render((1340,98,810,430),2.2,.18,(0,7.13,0),315)
+    draw.text((1360,540),'CROWN / BEVELED TRACERY / CHIPPED CREST',font=small,fill=(44,63,78))
+    render((1340,580,395,340),0,-math.pi/2,(0,7.42,0),130)
+    render((1755,580,395,340),0,math.pi/2,(0,0,0),130)
     draw.text((1360,931),'TOP / FRACTURED STONE CAP',font=small,fill=(44,63,78))
     draw.text((1775,931),'BOTTOM / CRYSTAL HEART',font=small,fill=(44,63,78))
     render((1340,975,395,440),math.pi,.015,(0,1.17,0),185)
-    render((1755,975,395,440),3.3,0,(0,5.88,0),245)
+    render((1755,975,395,440),3.3,0,(0,5.68,0),184)
     draw.text((1360,1426),'BROKEN CASING / CUBE FRAGMENTS',font=small,fill=(44,63,78))
     draw.text((1775,1426),'LANCETS / LONG DIAMOND INLAYS',font=small,fill=(44,63,78))
     draw.text((35,1360),f'{len(mesh):,} baked quads | default height: 72 blocks | flat facets and pixel materials',font=small,fill=(74,87,103))

@@ -9,6 +9,9 @@ public final class ExportNailMesh {
             System.out.print(f.material() + " " + f.shade());
             for (var p : new CelestialNailMesh.Point[]{f.a(), f.b(), f.c(), f.d()})
                 System.out.print(" " + p.x() + " " + p.y() + " " + p.z());
+            System.out.print(" 1");
+            for (var p : new CelestialNailMesh.Point[]{f.a(), f.b(), f.c(), f.d()})
+                System.out.print(" " + f.u(p,0) + " " + f.v(p,0));
             System.out.println();
         });
     }

@@ -1,14 +1,18 @@
 # Celestial Nail entity model
 
-The reference is interpreted as an 72-block-tall Minecraft entity at scale 1. Its point stays at the entity origin; all dimensions scale uniformly, including culling bounds, crystal shards and the portal.
+The Nail stands 72 blocks tall at scale 1. The crystal point anchors the model at the entity origin. The body, orbiting cube shards and portal scale together.
 
-The shared, baked mesh includes an octagonal ivory shaft, raised gold arrises, cyan channels, framed diamond clasps, intersecting pointed arches, faceted lancet windows, a stepped crown collar, eight crown windows, and three asymmetric swept petals with inset panels and underside ribs. Three staggered layers of dark stone fragments surround a triangulated cyan crystal heart. Fifteen small crystal shards rotate separately around the point.
+The Chasm sequence in [Stone and Contracts at 1:04](https://www.youtube.com/watch?v=LpIv4B5oSlc&t=64s) informed the proportions, stepped collar, chipped crest and exposed blue point. The [activation cutscene at 1:16](https://www.youtube.com/watch?v=tRXH_pFzxOA&t=76s) shows the window and diamond pattern from another angle. The crest profile and hidden fractures are interpretations. The mesh uses eight flat sides, square ribs and a hand-pixelled palette shared across all five loader targets.
 
-The atlas contains five original 16 × 16 pixel material swatches. Stone and metal use vanilla lightmap coordinates and pose-transformed normals; crystals and blue seams retain full-bright light coordinates. Portal and impact overlays use vanilla translucent emissive rendering. Bloom depends on the player's shaders. Geometry is built once, then shared by all entities and all five loader targets. There are 7,590 quads in the nail including triangles encoded as quads for Minecraft's entity buffer. The renderer expands culling bounds to include the petals and orbiting shards.
+## Texture scale
+
+Each texel spans 1/16 of a local model unit, about 0.59 blocks at the default height. Each facet gets two perpendicular unit axes, with the texture origin snapped to a whole pixel. Long facets are subdivided during baking to stay within one 16 × 16 tile. Clipped surfaces interpolate these coordinates. Fragments retain the original exterior mapping as they move and use the same scale on the cut surfaces.
+
+The mesh uses 4,138 quads including the fifteen orbiting shards and triangles encoded as quads. Compare the [previous design](celestial-nail-model-before.png) with the current export below.
 
 ![Offline mesh preview](celestial-nail-model-preview.png)
 
-This preview rasterizes the actual mesh and texture, but does not simulate Minecraft's shaders or world lighting. The fluid and scale behavior was also tested in a live NeoForge 1.21.1 dedicated server. In-game visual appearance and audio playback still need a client check.
+The preview rasterizes the exported mesh, UVs and atlas under neutral lighting. In-game lighting, bloom and shader compatibility need a client check.
 
 ## Portal
 

@@ -9,6 +9,13 @@ public final class ExportNailFracture {
         int faces=pieces.stream().mapToInt(p->p.faces().size()).sum();
         try(var out=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(args[0])))) {
             out.writeInt(82);out.writeInt(faces);
+            // Store the static texture coordinates once, before the rigid poses.
+            for(var piece:pieces) for(var f:piece.faces()) {
+                for(var p:new CelestialNailMesh.Point[]{f.a(),f.b(),f.c(),f.d()}) {
+                    out.writeFloat(f.u(p,0));
+                    out.writeFloat(f.v(p,0));
+                }
+            }
             for(int frame=0;frame<82;frame++) {
                 float age=frame*2/3F;out.writeFloat(age);
                 for(var piece:pieces) {

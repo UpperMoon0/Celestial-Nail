@@ -27,13 +27,14 @@ public final class ExportPortalScene {
     }
     private static void emit(List<CelestialNailMesh.Face> mesh,float clip,float scale,float y,float yaw,float alpha) {
         double angle=Math.toRadians(yaw),s=Math.sin(angle),c=Math.cos(angle);
-        int[] index={0}; StringBuilder line=new StringBuilder();
+        int[] index={0}; StringBuilder line=new StringBuilder(), uv=new StringBuilder();
         NailMeshClipper.emit(mesh,clip,(f,p,u,v)->{
             if(index[0]%4==0) line.append(frame).append(' ').append(f.material()).append(' ').append(f.shade());
             line.append(' ').append((p.x()*c+p.z()*s)*scale).append(' ').append(p.y()*scale+y)
                     .append(' ').append((-p.x()*s+p.z()*c)*scale);
+            uv.append(" ").append(u).append(" ").append(v);
             if(++index[0]%4==0) {
-                System.out.println(line.append(' ').append(alpha)); line.setLength(0);
+                System.out.println(line.append(' ').append(alpha).append(uv)); line.setLength(0); uv.setLength(0);
             }
         });
     }

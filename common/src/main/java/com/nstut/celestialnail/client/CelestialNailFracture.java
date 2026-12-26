@@ -40,13 +40,13 @@ public final class CelestialNailFracture {
             Point inward=f.normal().mul(alignment>=0?-.045:.045);
             Point a=f.a().add(inward),b=f.b().add(inward),c=f.c().add(inward),d=f.d().add(inward);
             int mat=f.emissive()?3:2;
-            faces.add(new Face(d,c,b,a,f.normal().mul(-1),mat,.56F));
+            faces.add(new Face(d,c,b,a,f.normal().mul(-1),mat,.56F).textured());
             Point[] outer={f.a(),f.b(),f.c(),f.d()},inner={a,b,c,d};
             for(int i=0;i<4;i++) {
                 int j=(i+1)%4;
                 Point n=outer[j].sub(outer[i]).cross(inner[i].sub(outer[i]));
                 if(n.x()*n.x()+n.y()*n.y()+n.z()*n.z()<1e-12)continue;
-                faces.add(new Face(outer[i],outer[j],inner[j],inner[i],n.unit(),mat,.68F));
+                faces.add(new Face(outer[i],outer[j],inner[j],inner[i],n.unit(),mat,.68F).textured());
             }
         }
         List<Piece> pieces=new ArrayList<>();
@@ -70,7 +70,7 @@ public final class CelestialNailFracture {
                 Point a=polygon.get(0),b=polygon.get(i),c=polygon.get(i+1);
                 Point cross=b.sub(a).cross(c.sub(a));
                 if(cross.x()*cross.x()+cross.y()*cross.y()+cross.z()*cross.z()>1e-12)
-                    result.add(new Face(a,b,c,c,face.normal(),face.material(),face.shade()));
+                    result.add(new Face(a,b,c,c,face.normal(),face.material(),face.shade(),face.mapping()));
             }
         }
         return result;
