@@ -48,7 +48,7 @@ No pack configuration is rewritten.
 
 All four applicable targets passed fresh packaged absent/present runs locally on
 2026-10-02: six real-camera image cases per launch (48 total), with tracked entities
-and invisible controls. The active [Validate workflow](../.github/workflows/validate.yml)
+and invisible controls. The [central Jenkins job](../Jenkinsfile)
 runs the same matrix and uploads startup logs, reports and reference/visible PNGs.
 CI status is recorded on the PR; a local pass is separate from a CI pass.
 

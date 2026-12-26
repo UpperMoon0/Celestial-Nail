@@ -86,10 +86,7 @@ Thirty-four additional cases isolate the procedural compositor: for each shader 
 Results are in `forge-1.20.1/run/render-regression/render-test-results.json` and paired
 `render-test-evidence/*-hidden.png` / `*-visible.png` images. `tools/test_live_render_report.py`
 checks that the result validator cannot accept incomplete matrices, invisible output,
-wrong shader mode, or controls that never exercised their failure. The proposed CI change in `tools/ci/live-render-workflow.patch` adds a
-`live-render-1201` job with Xvfb/Mesa and uploads the report,
-images and logs even on failure. Mesa CI is a separate renderer from a local NVIDIA
-run; this matrix is not a claim of coverage of every GPU, shader pack or MC version.
+wrong shader mode, or controls that never exercised their failure. Run this separate shader matrix locally. The packaged Sodium Extras jobs do not certify arbitrary GPU or shader configurations.
 
 Do not weaken the final-image, color-mask, blend or terrain-occlusion assertions to
 make a draw-counter-only result pass.
@@ -97,10 +94,6 @@ make a draw-counter-only result pass.
 The original custom-shader baseline failed all ten Complementary final-image and
 color-write checks. The current matrix verifies the normal body pipeline and final
 images; a minimum-brightness or draw-counter-only result is not sufficient.
-The Mesa CI job is supplied as a patch because the current GitHub token cannot
-update workflow files; it has not run. Apply it with `git apply tools/ci/live-render-workflow.patch`
-using credentials with workflow permission. Local NVIDIA validation is independent.
-
 Fixture CLOCK is 100000, greater than every age. Idle states use launch/impact/
 crumble sentinels only when those events have not happened. All post-launch states
 have valid LaunchTime values; impact and embedded states have valid ImpactTime.
@@ -200,7 +193,7 @@ beyond both cutoffs and at two angles. Two hidden frames measure background nois
 Offscreen and suppressed-draw controls must produce no mesh pixels or draws.
 
 Reports, production jar hashes, startup logs and hidden/visible PNGs are saved under
-`build/reports/sodium-extras-compat`. The active Validate workflow runs all four
+`build/reports/sodium-extras-compat`. Central Jenkins runs all four
 targets with both optional-mod modes. Fixture classes and optional mods must never
 be embedded in production artifacts. The existing tooling unit tests validate the
 runner/report contracts; their count is not a count of live compatibility cases.
