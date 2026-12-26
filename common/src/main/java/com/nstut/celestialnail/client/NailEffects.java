@@ -1,0 +1,74 @@
+package com.nstut.celestialnail.client;
+
+import com.nstut.celestialnail.CataclysmTimeline;
+import com.nstut.celestialnail.CelestialNailVisuals;
+import com.nstut.celestialnail.ImpactSequence;
+import java.util.List;
+
+import static com.nstut.celestialnail.CelestialNailVisuals.smooth;
+import static com.nstut.celestialnail.client.CelestialNailMesh.*;
+
+/** Stateless poses shared by the three render adapters and offline viewer.
+ * All translations are relative to the tracked entity, in blocks. */
+public final class NailEffects {
+    private NailEffects() {}
+
+    @FunctionalInterface
+    public interface Layer {
+        void draw(List<Face> mesh, float y, float width, float height, float yaw, float alpha);
+    }
+
+    public static float yaw(float age,float launch,float impact,float crumble) {
+        float elapsed=Math.max(0,age-Math.max(0,crumble));
+        if(launch<0) return elapsed*.12F;
+        float flight=Math.max(0,launch-Math.max(0,impact));
+        return (age-launch)*.12F + flight*.12F + .75F*flight*smooth(flight/30);
+    }
+
+    public static void emit(float age,float launch,float impact,float crumble,float height,
+                            float portalY,float hitY,int mode,Layer out) {
+        float charge=CataclysmTimeline.charge(launch);
+        float open=CelestialNailVisuals.opening(age,launch)*(crumble<0?1:1-smooth(crumble/15));
+        if(open>.001F && impact<0) {
+            float size=height*.33F*open;
+            float flare=1-smooth((age-5)/18);
+            float spin=age*.38F+charge*80;
+            float core=size*(.54F+.34F*flare+.68F*charge+.06F*(float)Math.cos(age*.075));
+            out.draw(PORTAL_HALO,portalY,size,size,spin,open*.5F);
+            out.draw(PORTAL_CORE,portalY,core,core,0,open);
+            out.draw(PORTAL_RIM,portalY,size,size,spin,open);
+            out.draw(PORTAL_SPARKS,portalY,size,size,-spin*1.32F,open);
+            out.draw(PORTAL_BEAM,portalY,core,size,spin,open*(.34F+.5F*charge+.16F*flare));
+        }
+        if(crumble>=0) return;
+        if(impact<0) {
+            float drift=smooth((age-CelestialNailVisuals.READY_TICKS+16)/20)*(1-charge);
+            if(drift>.001F) {
+                float y=(float)Math.sin(age*.034)*height*.018F;
+                out.draw(CONSTELLATIONS,y,height,height,age*.37F,.86F*drift);
+            }
+            if(charge>0) {
+                out.draw(PLUNGE,0,height,height,age*1.4F,.69F*charge);
+                float width=height*(.06F+.12F*charge);
+                out.draw(PORTAL_BEAM,height*.014F,width,width*.45F,-age,charge);
+            }
+            return;
+        }
+        float emphasis=mode==ImpactSequence.FULL?1:mode==ImpactSequence.REDUCED?.32F:0;
+        if(impact<28 && emphasis>0) {
+            float fade=1-smooth(impact/28);
+            float spread=.12F+.94F*smooth(impact/24);
+            out.draw(IMPACT_COLUMN,hitY,height*spread,height*(.02F+1.8F*smooth(impact/7)),0,fade*emphasis);
+            out.draw(IMPACT_RAYS,hitY,height*spread,height*(.013F+.86F*impact*(28-impact)/196),
+                    0,fade*emphasis);
+        }
+        float radius=CataclysmTimeline.shockRadius(impact);
+        if(radius>0 && impact<70) {
+            out.draw(SHOCK_SURFACE,hitY+1,radius/.9F,1,0,1-impact/70);
+        }
+        if(impact>24) {
+            float fade=.52F*smooth((impact-24)/48)*CataclysmTimeline.aftermath(impact);
+            if(fade>.001F) out.draw(CONSTELLATIONS,hitY,height,height*.51F,age*.16F,fade);
+        }
+    }
+}

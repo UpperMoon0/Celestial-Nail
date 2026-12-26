@@ -9,7 +9,8 @@ class NailSurfaceTest {
     @Test void everyMaterialUsesRealAtlasCoordinatesAndBoundedColorThroughItsLifecycle() {
         for(var mesh:List.of(CelestialNailMesh.BODY,CelestialNailMesh.SHARDS,CelestialNailMesh.PORTAL_CORE,
                 CelestialNailMesh.PORTAL_RIM,CelestialNailMesh.PORTAL_HALO,CelestialNailMesh.PORTAL_BEAM,
-                CelestialNailMesh.SHOCK_SURFACE,CelestialNailMesh.IMPACT_COLUMN)) {
+                CelestialNailMesh.PORTAL_SPARKS,CelestialNailMesh.CONSTELLATIONS,CelestialNailMesh.PLUNGE,
+                CelestialNailMesh.IMPACT_RAYS,CelestialNailMesh.SHOCK_SURFACE,CelestialNailMesh.IMPACT_COLUMN)) {
             for(float age:new float[]{-1,0,.5F,1,180,959.9F,960,100000}) {
                 NailMeshClipper.emit(mesh,Float.POSITIVE_INFINITY,(face,point,s,t)->{
                     var color=NailSurface.sample(face,point,s,t,.7F,age);

@@ -51,7 +51,6 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
         int light=LightCoordsUtil.FULL_BRIGHT; // Self-lit even when the impact anchor is buried.
         float visibility=state.visibility, impactAge=state.impactAge, crumbleAge=state.crumbleAge, impactOffset=state.impactOffset;
         float bodyImpactAge=impactAge<0?-1:Math.max(0,impactAge-Math.max(0,crumbleAge));
-        float open=CelestialNailVisuals.opening(age, launchAge)*(crumbleAge<0?1:1-CelestialNailVisuals.smooth(crumbleAge/15));
         float emergence=CelestialNailVisuals.emergence(age);
         if (age >= CelestialNailVisuals.OPEN_TICKS) {
             float unit=height/CelestialNailMesh.HEIGHT;
@@ -61,7 +60,7 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
             pose.pushPose();
             pose.translate(0,offset+bob,0);
             pose.scale(unit,unit,unit);
-            pose.mulPose(Axis.YP.rotationDegrees(launchAge>=0?(age-Math.max(0,bodyImpactAge)-Math.max(0,crumbleAge))*1.4F:(age-Math.max(0,crumbleAge))*.12F));
+            pose.mulPose(Axis.YP.rotationDegrees(NailEffects.yaw(age,launchAge,impactAge,crumbleAge)));
             nodes.submitCustomGeometry(pose, CelestialNailSkyRender.TYPE, (transform, out) -> drawBody(transform,out,light,ceiling,visibility,crumbleAge,age));
             if(crumbleAge<0 && impactAge<0) {
                 float phase=launchAge>=0?Math.max(0,1-launchAge/24):1-(age%100)/100;
@@ -73,48 +72,17 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
             pose.popPose();
         }
 
-        if(!impact && crumbleAge<0 && age>=CelestialNailVisuals.READY_TICKS) {
-            // Keep the orbit clock continuous through charge, portal closure and descent.
-            float motion=age;
-            pose.pushPose();pose.scale(height,height,height);
-            pose.mulPose(Axis.YP.rotationDegrees(motion*.18F));
-            nodes.submitCustomGeometry(pose,CelestialNailSkyRender.TYPE,(transform,out)->draw(transform,out,CelestialNailMesh.DEBRIS,light,Float.POSITIVE_INFINITY,visibility));
-            pose.popPose();
-
-        }
-        if(impact && crumbleAge<0 && impactAge>=0) {
-            float columnAlpha=Math.max(0,1-impactAge/28)*visibility;
-            if(columnAlpha>.001F) {
-                pose.pushPose();pose.translate(0,impactOffset,0);pose.scale(height,height*5,height);
-                nodes.submitCustomGeometry(pose,CelestialNailSkyRender.EFFECT,(transform,out)->draw(transform,out,CelestialNailMesh.IMPACT_COLUMN,light,Float.POSITIVE_INFINITY,columnAlpha));
-                pose.popPose();
-            }
-            float radius=com.nstut.celestialnail.CataclysmTimeline.shockRadius(impactAge);
-            float ringAlpha=Math.max(0,1-impactAge/70)*visibility;
-            if(radius>0 && ringAlpha>.001F) {
-                pose.pushPose();pose.translate(0,impactOffset+1,0);pose.scale(radius/.9F,1,radius/.9F);
-                nodes.submitCustomGeometry(pose,CelestialNailSkyRender.EFFECT,(transform,out)->draw(transform,out,CelestialNailMesh.SHOCK_SURFACE,light,Float.POSITIVE_INFINITY,ringAlpha));
-                pose.popPose();
-            }
-        }
-        if (open > .001F) {
-            pose.pushPose();
-            pose.translate(0,portalOffset,0);
-            float radius=height*.33F*open;
-            pose.scale(radius,radius,radius);
-            pose.mulPose(Axis.YP.rotationDegrees(age*.15F));
-            nodes.submitCustomGeometry(pose, CelestialNailSkyRender.EFFECT, (transform, out) -> draw(transform,out,CelestialNailMesh.PORTAL_CORE,light,Float.POSITIVE_INFINITY,visibility));
-            nodes.submitCustomGeometry(pose, CelestialNailSkyRender.EFFECT, (transform, out) -> draw(transform,out,CelestialNailMesh.PORTAL_RIM,light,Float.POSITIVE_INFINITY,open*visibility));
-            float haloAlpha=(.23F+.07F*(float)Math.sin(age*.09F))*open;
-            nodes.submitCustomGeometry(pose, CelestialNailSkyRender.EFFECT, (transform, out) -> draw(transform,out,CelestialNailMesh.PORTAL_HALO,light,Float.POSITIVE_INFINITY,haloAlpha*visibility));
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(-age*.55F));
-            nodes.submitCustomGeometry(pose, CelestialNailSkyRender.EFFECT, (transform, out) -> draw(transform,out,CelestialNailMesh.PORTAL_SPARKS,light,Float.POSITIVE_INFINITY,open*visibility));
-            pose.popPose();
-            float beamAlpha=(.55F+.12F*(float)Math.sin(age*.06F))*open;
-            nodes.submitCustomGeometry(pose, CelestialNailSkyRender.EFFECT, (transform, out) -> draw(transform,out,CelestialNailMesh.PORTAL_BEAM,light,Float.POSITIVE_INFINITY,beamAlpha*visibility));
-            pose.popPose();
-        }
+        float fade=visibility;
+        NailEffects.emit(age,launchAge,impactAge,crumbleAge,height,portalOffset,impactOffset,
+                CinematicSettings.impactMode,(mesh,y,width,length,yaw,alpha)->{
+                    pose.pushPose();
+                    pose.translate(0,y,0);
+                    pose.scale(width,length,width);
+                    pose.mulPose(Axis.YP.rotationDegrees(yaw));
+                    nodes.submitCustomGeometry(pose,CelestialNailSkyRender.EFFECT,(transform,out) ->
+                                draw(transform,out,mesh,light,Float.POSITIVE_INFINITY,alpha*fade));
+                    pose.popPose();
+                });
         if (!impact && age >= CelestialNailVisuals.READY_TICKS) super.submit(state, pose, nodes, camera);
     }
     private static CelestialNailMesh.Face effectFace(CelestialNailMesh.Face f,int material) {

@@ -1,0 +1,30 @@
+# Storm and impact preview
+
+![Eight phases from the offline viewer](celestial-portal-sequence.png)
+
+## Run without Minecraft
+
+From the project root with a JDK configured for Gradle, run the following in PowerShell.
+
+```powershell
+.\gradlew.bat :common:classes
+javac -cp common/build/classes/java/main -d build/fx-view tools/ExportNailEffects.java
+java -cp "build/fx-view;common/build/classes/java/main" ExportNailEffects build/Nail-effects.html
+```
+
+Open `build/Nail-effects.html` in a WebGL 2 browser. **Bright flashes** occur at contact. Uncheck Flashes to skip the contact grade. Reduced-motion preferences disable it initially. Press Space to pause, drag to orbit and use the wheel to zoom. Impact pauses at 14.20 s. Burst shows the incandescent front at 14.80 s.
+
+The example places a 72-block Nail 96 blocks above a flat surface, triggers launch at 12 seconds and uses power 32. It shares the mesh, material atlas, animation poses, descent calculation, impact clock stages, vapor data and cinematic fragment shader with the mod. The studio camera uses orthographic rays and a flat grid. The preview omits game sounds, camera shake, world particles, destruction and shader packs. To recreate the sheet, install Playwright Core with Chromium and FFmpeg and run `node tools/preview_portal.cjs` after export.
+
+## Visual references
+
+* [Stone and Contracts at 1:04](https://www.youtube.com/watch?v=LpIv4B5oSlc&t=64s) and [activation footage](https://www.youtube.com/watch?v=tRXH_pFzxOA&t=76s) show cool light through fractured stone, suspended fragments and luminous linework. The hover uses these cues.
+* [Zibai's Lantern Rite sequence at 1:44](https://www.youtube.com/watch?v=ps4-s7a6rus&t=104s) shows the backlit descending point. The later interception shield belongs to the scene and is excluded from the attack.
+* [Ronova encounter recording](https://www.youtube.com/shorts/tepi8fpVp6M) and [the second edit from 0:17](https://www.youtube.com/watch?v=h_WoGMwCESU&t=17s) inform the storm, tilted rings, ignition, hot leading point and contact frame. The second edit cuts from black and white around 0:20 to gold light and airborne debris. These edited recordings provide visual cues. The Minecraft timing and interpretation of a loaded, suspended Nail are original design choices.
+* For version 7.3, compare [The World She Loves](https://www.youtube.com/watch?v=v-8PXQzDsRg), [quest footage](https://www.youtube.com/watch?v=ueZxtQE5faY&t=31s), [M.E.T.A. cinematics and fight](https://www.youtube.com/watch?v=Am4xWAWKybo&t=68s) and [weekly gameplay](https://www.youtube.com/watch?v=2fiQ97K7yqA&t=46s). Sky marks, halos, columns and shattering light recur across these scenes. The footage does not establish that every meteor volley or beam is a Nail attack.
+
+## Rendering
+
+Following the general techniques discussed in [Guerrilla's Nubis presentation](https://www.guerrilla-games.com/read/nubis-authoring-real-time-volumetric-cloudscapes-with-the-decima-engine) and [Unreal's cloud documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine), the compositor integrates opacity along depth-limited rays. A tileable RG8 field stores cellular distance and smoothed random values. Wind shear, uneven coverage and fine erosion shape the storm. Two samples toward the aperture estimate self-shadow. The pass selects a single strongest storm and a single dust volume to bound GPU work.
+
+Launch bends the scene around the projected shaft. Impact emits small sparks, a pressure ring and illuminated dust. The ground front spreads and drops while the central plume rises and cools. The existing [client settings](REFERENCE.md) control flashes, shake and dust. Disabling dust leaves the overhead storm enabled. The volumetric effects require the OpenGL compositor. Geometry and ordinary particles remain if it fails.

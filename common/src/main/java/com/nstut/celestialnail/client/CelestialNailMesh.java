@@ -100,7 +100,8 @@ public final class CelestialNailMesh {
     public static final List<Face> BODY;
     public static final List<Face> SHARDS;
     public static final List<Face> PORTAL_CORE, PORTAL_RIM, PORTAL_HALO, PORTAL_SPARKS, PORTAL_BEAM;
-    public static final List<Face> DEBRIS, SHOCK_SURFACE, IMPACT_COLUMN;
+    public static final List<Face> CONSTELLATIONS, PLUNGE, IMPACT_RAYS, SHOCK_SURFACE, IMPACT_COLUMN;
+    public static final int PEARL=10, AMBER=11, BRONZE=12, FIRE=13;
     public static final float HEIGHT;
     private final List<Face> faces = new ArrayList<>();
     private static final double STEP = Math.PI / 4;
@@ -126,36 +127,45 @@ public final class CelestialNailMesh {
             model.floatingShard(p(Math.cos(a)*r, .28 + (i%5)*.30, Math.sin(a)*r),.044+(i%3)*.013,a);
         }
         SHARDS = texturedMesh(model.faces);
-        model.faces.clear(); model.portalDisc(); PORTAL_CORE=List.copyOf(model.faces);
         model.faces.clear();
-        model.portalBand(.965,1.005,.008,7); model.portalBand(1.006,1.035,.009,6);
+        model.sun();
+        PORTAL_CORE=List.copyOf(model.faces);
+        model.faces.clear();
+        model.orbit(1,0,0,.012,PEARL);
+        model.orbit(.975,0,0,.004,AMBER);
+        model.orbit(.86,.72,.14,.013,PEARL);
         PORTAL_RIM=List.copyOf(model.faces);
         model.faces.clear();
-        model.portalBand(1.035,1.08,.006,6); model.portalBand(1.08,1.17,.004,3);
+        model.orbit(1.07,0,0,.003,AMBER);
         PORTAL_HALO=List.copyOf(model.faces);
         model.faces.clear();
-        for(int i=0;i<48;i++) {
-            double angle=i*2.399963, r=1.04+(i%7)*.065;
-            model.crystal(radial(angle,r,(i%5)*.045),.009+(i%3)*.004,.03+(i%4)*.009,4,angle);
+        model.orbit(.92,-.84,.46,.010,PEARL);
+        model.orbit(.66,.46,1.2,.008,AMBER);
+        for(int i=0;i<18;i++) {
+            double angle=i*2.399963, r=.58+(i%7)*.09;
+            model.glint(radial(angle,r,.18*Math.sin(angle)),.02+(i%4)*.01);
         }
         PORTAL_SPARKS=List.copyOf(model.faces);
         model.faces.clear();
-        // Crossed tapered light planes: visible from every azimuth, with no camera billboard.
         for(int i=0;i<4;i++) {
             double a=i*Math.PI/4;
-            model.tri(panel(a,-.012,0,0),panel(a,.012,0,0),p(0,3.8,0),7);
-            model.tri(panel(a,.009,0,0),panel(a,-.009,0,0),p(0,-1.55,0),6);
-            model.tri(panel(a,-.095,0,0),panel(a,.095,0,0),p(0,.65,0),6);
-            model.tri(panel(a,.07,0,0),panel(a,-.07,0,0),p(0,-.55,0),6);
+            model.tri(panel(a,-.025,0,0),panel(a,.025,0,0),p(0,1.3,0),PEARL);
+            model.tri(panel(a,.028,0,0),panel(a,-.028,0,0),p(0,-1.55,0),PEARL);
+            model.tri(panel(a,-.16,0,0),panel(a,.16,0,0),p(0,.45,0),AMBER);
+            model.tri(panel(a,.16,0,0),panel(a,-.16,0,0),p(0,-.45,0),AMBER);
         }
         PORTAL_BEAM=List.copyOf(model.faces);
         model.faces.clear();
-        for(int i=0;i<24;i++) {
-            double a=i*2.399963,r=.23+(i%4)*.035,y=.05+(i%8)*.04;
-            model.beam(radial(a,r,y),radial(a+.025,r,y+.017),.012+(i%3)*.004,2);
-        }
-        DEBRIS=List.copyOf(model.faces);
+        model.constellations();
+        CONSTELLATIONS=List.copyOf(model.faces);
         model.faces.clear();
+        model.plunge();
+        PLUNGE=List.copyOf(model.faces);
+        model.faces.clear();
+        model.rays();
+        IMPACT_RAYS=List.copyOf(model.faces);
+        model.faces.clear();
+
         // Ordinary geometry survives replacement of Minecraft's shaders by Iris/Oculus.
         for(int i=0;i<192;i++) {
             double a=i*Math.PI*2/192,b=(i+1)*Math.PI*2/192;
@@ -165,7 +175,12 @@ public final class CelestialNailMesh {
             }
         }
         SHOCK_SURFACE=List.copyOf(model.faces);
-        model.faces.clear(); model.ring(0,1,.035,.006,7); IMPACT_COLUMN=List.copyOf(model.faces);
+        model.faces.clear();
+        for(int i=0;i<75;i++) {
+            double a=i*2.399963;
+            model.glint(radial(a,.08+.36*(i%17)/17.,.04+.83*((i*37)%71)/71.),.002+i%4*.001);
+        }
+        IMPACT_COLUMN=List.copyOf(model.faces);
     }
     private static Point p(double x, double y, double z) { return new Point((float)x,(float)y,(float)z); }
     private void face(Point a, Point b, Point c, Point d, int mat) {
@@ -221,16 +236,6 @@ public final class CelestialNailMesh {
         for(int i=0;i<panels.length;i++){int[] q=panels[i];face(v[q[0]],v[q[1]],v[q[2]],v[q[3]],i==3?CYAN:BLUE);}
         for(int i=0;i<8;i++)for(int bit=1;bit<=4;bit*=2)if((i&bit)==0)beam(v[i],v[i|bit],.0035,6,false,false);
     }
-    private void crystal(Point center,double radius,double height,int sides,double angle) {
-        Point top=center.add(p(0,height*.42,0)), bottom=center.sub(p(0,height*.58,0));
-        for(int i=0;i<sides;i++) {
-            Point a=center.add(radial(angle+i*Math.PI*2/sides,radius,0));
-            Point b=center.add(radial(angle+(i+1)*Math.PI*2/sides,radius,0));
-            tri(a,b,top,i%5==0?CYAN:BLUE); tri(b,a,bottom,i%5==2?CYAN:BLUE);
-            beam(a,b,.007,CYAN); beam(a,bottom,.006,CYAN);
-        }
-    }
-
     private void build() {
         crystalPoint();
         for (int i = 0; i < 8; i++) {
@@ -509,25 +514,79 @@ public final class CelestialNailMesh {
         }
     }
 
-    private static double starRadius(double angle) {
-        // Astroid aperture: four sharp cusps with concave shoulders, like a slit in the sky.
-        double sum=Math.pow(Math.abs(Math.cos(angle)),2.0/3)+Math.pow(Math.abs(Math.sin(angle)),2.0/3);
-        return 1/Math.pow(sum,1.5);
-    }
-    private void portalDisc() {
-        for(int i=0;i<96;i++) {
-            double a=i*Math.PI/48,b=(i+1)*Math.PI/48;
-            tri(p(0,0,0),radial(b,starRadius(b)*.966,0),radial(a,starRadius(a)*.966,0),5);
-            // Deep blue inner refraction band along the black aperture.
-        }
-        portalBand(.88,.966,.002,3);
-    }
-    private void portalBand(double inner,double outer,double y,int mat) {
-        for(int i=0;i<96;i++) {
-            double a=i*Math.PI/48,b=(i+1)*Math.PI/48;
-            face(radial(a,starRadius(a)*inner,y),radial(b,starRadius(b)*inner,y),
-                    radial(b,starRadius(b)*outer,y),radial(a,starRadius(a)*outer,y),mat);
+    private void sun() {
+        for (int i=0;i<64;i++) {
+            double a=i*Math.PI/32, b=(i+1)*Math.PI/32;
+            tri(p(0,-.12,0),radial(b,.33,0),radial(a,.33,0),7);
+            face(radial(a,.33,0),radial(b,.33,0),radial(b,.51,.018),radial(a,.51,.018),PEARL);
         }
     }
+
+    private static Point inclined(double theta,double r,double tilt,double yaw) {
+        double z=r*Math.cos(theta);
+        return panel(yaw,r*Math.sin(theta),z*Math.sin(tilt),z*Math.cos(tilt));
+    }
+
+    private void orbit(double radius,double tilt,double yaw,double width,int material) {
+        for (int i=0;i<80;i++) {
+            double a=i*Math.PI/40, b=(i+1)*Math.PI/40;
+            // A square cross-section keeps a luminous edge when viewed along the plane.
+            beam(inclined(a,radius,tilt,yaw),inclined(b,radius,tilt,yaw),width,material,false,false);
+        }
+    }
+
+    private void glint(Point c,double r) {
+        for(int i=0;i<2;i++) {
+            Point x=radial(i*Math.PI/2,r,0), y=p(0,r*1.75,0);
+            face(c.add(x),c.add(y.mul(.10)),c.sub(x),c.sub(y.mul(.10)),7);
+            face(c.add(y),c.add(x.mul(.12)),c.sub(y),c.sub(x.mul(.12)),PEARL);
+        }
+    }
+
+    // Connected groups of three motes, with occasional empty cube frames.
+    private void constellations() {
+        Point last=null;
+        for(int i=0;i<24;i++) {
+            double a=(i/3)*2.399963+(i%3)*.37;
+            Point c=radial(a,.115+.043*Math.sin(i*1.7),.07+(i/3)*.108+(i%3)*.036);
+            if(i%3!=0) beam(last,c,.00085,6,false,false);
+            if(i%3==1) {
+                double w=.007+(i%4)*.0015;
+                Point[] corners=new Point[8];
+                for(int j=0;j<8;j++) {
+                    Point v=panel(a,(j&1)==0?-w:w,(j&2)==0?-w:w,(j&4)==0?-w:w);
+                    corners[j]=c.add(p(.8*v.x-.6*v.y,.6*v.x+.8*v.y,v.z));
+                    for(int bit=1;bit<=4;bit*=2)
+                        if((j&bit)!=0) beam(corners[j^bit],corners[j],.0017,6,false,false);
+                }
+            } else {
+                glint(c,.0035);
+            }
+            last=c;
+        }
+    }
+
+    private void plunge() {
+        // A bow of compressed light wraps the tip, curling back into an irregular wake.
+        for(int i=0;i<48;i++) for(int j=0;j<10;j++) {
+            double a=i*Math.PI/24, b=(i+1)*Math.PI/24;
+            face(wake(a,j),wake(b,j),wake(b,j+1),wake(a,j+1),FIRE);
+        }
+    }
+
+    private static Point wake(double a,int step) {
+        double t=step*.1;
+        double r=.002+.10*(1-Math.exp(-10*t))+.018*t*Math.sin(a*7+5*t);
+        return radial(a+t*.43,r,t*(.95+.18*Math.cos(a*5)+.11*Math.sin(a*11)));
+    }
+
+    private void rays() {
+        for(int i=0;i<208;i++) {
+            double a=i*2.399963, r=.12+.78*((i*13)%103)/103.0;
+            double y=.03+.66*((i*37)%89)/89.;
+            glint(radial(a,r,y),.002+.001*(i%7));
+        }
+    }
+
     private CelestialNailMesh() {}
 }

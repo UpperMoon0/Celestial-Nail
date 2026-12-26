@@ -1,0 +1,70 @@
+package com.nstut.celestialnail;
+
+import com.nstut.celestialnail.client.NailEffects;
+import com.nstut.celestialnail.client.VaporNoise;
+import java.util.IdentityHashMap;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static com.nstut.celestialnail.client.CelestialNailMesh.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class NailEffectsTest {
+    private static IdentityHashMap<List<Face>, Float> layers(float age, float launch, float impact, int mode) {
+        var result = new IdentityHashMap<List<Face>, Float>();
+        NailEffects.emit(age, launch, impact, -1, 72, 108, 0, mode, (mesh,y,w,h,yaw,alpha) -> {
+            assertFalse(mesh.isEmpty());
+            assertTrue(Float.isFinite(y) && Float.isFinite(yaw));
+            assertTrue(w > 0 && h > 0 && Float.isFinite(w+h));
+            assertTrue(alpha >= 0 && alpha <= 1);
+            result.put(mesh, alpha);
+        });
+        return result;
+    }
+
+    @Test void openingHoverAndPlungeHaveDistinctLayers() {
+        var opening = layers(24,-1,-1,2);
+        assertTrue(opening.containsKey(PORTAL_RIM));
+        assertFalse(opening.containsKey(CONSTELLATIONS));
+        var hover = layers(200,-1,-1,2);
+        assertTrue(hover.containsKey(CONSTELLATIONS));
+        assertFalse(hover.containsKey(PLUNGE));
+        var flight = layers(280,40,-1,2);
+        assertFalse(flight.containsKey(PORTAL_RIM));
+        assertTrue(flight.containsKey(PLUNGE));
+        for (int i=0; i<500; i++) layers(i,i-240,i-284,2);
+    }
+
+    @Test void contactRespectsFlashSettingsAndFades() {
+        var full = layers(292,52,8,ImpactSequence.FULL);
+        var reduced = layers(292,52,8,ImpactSequence.REDUCED);
+        var off = layers(292,52,8,ImpactSequence.OFF);
+        for (var mesh : List.of(IMPACT_RAYS,IMPACT_COLUMN)) {
+            assertTrue(full.get(mesh) > reduced.get(mesh));
+            assertFalse(off.containsKey(mesh));
+            assertFalse(layers(320,80,36,ImpactSequence.FULL).containsKey(mesh));
+        }
+        assertFalse(full.containsKey(PLUNGE));
+    }
+
+    @Test void vaporRepeatsAcrossTheTextureBoundaryWithoutASeam() {
+        byte[] noise = VaporNoise.create();
+        assertArrayEquals(noise, VaporNoise.create());
+        int size = VaporNoise.SIZE;
+        assertEquals(2*size*size*size, noise.length);
+        for(int stride : new int[]{2,2*size,2*size*size}) {
+            int variation = 0;
+            for(int i=0; i<noise.length; i++) {
+                int j = (i/stride)%size==size-1 ? i-(size-1)*stride : i+stride;
+                int delta = Math.abs((noise[i]&255)-(noise[j]&255));
+                assertTrue(delta<=49);
+                variation+=delta;
+            }
+            assertTrue(variation>noise.length*5);
+        }
+    }
+
+    @Test void launchKeepsHoverOrientationAndContactStopsRotation() {
+        assertEquals(NailEffects.yaw(240,-1,-1,-1), NailEffects.yaw(240,0,-1,-1));
+        assertEquals(NailEffects.yaw(284,44,0,-1), NailEffects.yaw(310,70,26,-1));
+    }
+}

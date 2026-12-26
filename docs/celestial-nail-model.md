@@ -18,7 +18,7 @@ The preview rasterizes the exported mesh, UVs and atlas under neutral lighting. 
 
 ![Portal sequence](celestial-portal-sequence.png)
 
-The four-point aperture has a dark interior, layered emissive rims, counter-rotating crystal motes and long tapered light rays. Its opening, seven-second emergence and closing animation use the synchronized world clock. The anchor is 1.5 nail heights above the command tip, leaving 36 blocks of clearance over a default 72-block nail once it settles. The ten-second opening sound fades out over its last two seconds. The nail mesh is clipped against the aperture during emergence. On launch the portal collapses before descent; its position does not follow the falling entity.
+The [storm and impact sequence](nail-effects.md) opens with inclined gold rings inside a swirling bank of dark vapor. Its opening, seven-second emergence and closing animation use the synchronized world clock. The anchor is 1.5 nail heights above the command tip, leaving 36 blocks of clearance over a default 72-block nail once it settles. The ten-second opening sound fades out over its last two seconds. The nail mesh is clipped against the aperture during emergence. On launch the portal collapses before descent; its position does not follow the falling entity.
 
 ## Verification
 
@@ -40,5 +40,3 @@ The preview uses the Windows Segoe UI font. The texture generator and preview to
 ## Live fluid regression
 
 `neoforge-1.21.1:runSmokeServer` starts an isolated development server in `neoforge-1.21.1/run/portal-smoke`. Configure that disposable server with local RCON and `level-name=fluid-scale-test`, then run `python tools/smoke_nail.py`. The script deliberately refuses other world names, exercises default/custom scaling and premature launch rejection, destroys a test reservoir of water/lava/waterlogged blocks, verifies the 1,053-cell cleared volume and outside-fluid preservation, then shuts down the test server. It does not touch a player world.
-
-To regenerate the portal contact sheet, compile `tools/ExportPortalScene.java` with the shared mesh, clipper and visual-timeline classes, export its output to `build/portal-scene.txt`, then run `python tools/preview_portal.py`.

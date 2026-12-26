@@ -10,12 +10,18 @@ import static org.lwjgl.opengl.GL32C.*;
  * Captures world depth before the hand/HUD clear, then composites after world post-processing.
  * All GL state touched here is restored directly, leaving the engine's state cache unchanged. */
 public final class ProceduralCinematicPass {
+    public record Heat(float x,float y,float z,float height,float age,float strength) {
+        public static final Heat NONE=new Heat(0,0,0,0,0,0);
+    }
+    public record Storm(float x,float y,float z,float height,float age,float charge,float amount) {
+        public static final Storm NONE=new Storm(0,0,0,0,0,0,0);
+    }
     public record Frame(float flash, float dust, float age, float radius, float height,
                         float x, float y, float z, float atmosphere, int samples,
-                        float pulseAge, int impactMode, float impactX, float impactY, float impactZ) {
-        public boolean active() { return flash > .001F || dust > .001F || atmosphere > .001F; }
+                        float pulseAge, int impactMode, float impactX, float impactY, float impactZ, Heat heat, Storm storm) {
+        public boolean active() { return storm.amount > .001F || heat.strength > .001F || flash > .001F || dust > .001F || atmosphere > .001F; }
     }
-    private static int program, vao, sourceFbo, outputFbo, color, depth, width, height;
+    private static int vapor, program, vao, sourceFbo, outputFbo, color, depth, width, height;
     private static boolean failed, ready;
     private static final float[] inverse = new float[16];
     private static Frame frame;
@@ -36,7 +42,7 @@ public final class ProceduralCinematicPass {
                 throw new IllegalStateException("World framebuffer is incomplete");
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, depth);
-            if (next.dust > .001F) glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+            if (next.dust > .001F || next.storm.amount > .001F) glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
             checkError("capture");
@@ -80,14 +86,29 @@ public final class ProceduralCinematicPass {
             glUniform3f(uniform("Center"), frame.x, frame.y, frame.z);
             glUniform4f(uniform("Event"), frame.age, frame.radius, frame.height, frame.dust);
             glUniform2f(uniform("Grade"), frame.flash, frame.atmosphere);
-            var contact=new org.joml.Matrix4f().set(inverse).invert()
-                    .transform(new org.joml.Vector4f(frame.impactX,frame.impactY,frame.impactZ,1));
+            var matrix=new Matrix4f().set(inverse).invert();
+            var contact=matrix.transform(new org.joml.Vector4f(frame.impactX,frame.impactY,frame.impactZ,1));
             float focusX=.5F,focusY=.5F;
             if(contact.w>.001F) {
                 focusX=Math.max(.08F,Math.min(.92F,contact.x/contact.w*.5F+.5F));
                 focusY=Math.max(.08F,Math.min(.92F,contact.y/contact.w*.5F+.5F));
             }
             glUniform4f(uniform("Pulse"),frame.pulseAge,com.nstut.celestialnail.ImpactSequence.stage(frame.pulseAge,frame.impactMode),focusX,focusY);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_3D,vapor);
+            if(ignored.samplerObjects) GL33C.glBindSampler(2,0);
+            glUniform1i(uniform("Vapor"),2);
+            Storm storm=frame.storm;
+            glUniform4f(uniform("Storm"),storm.x,storm.y,storm.z,storm.height);
+            glUniform3f(uniform("Weather"),storm.age,storm.charge,storm.amount);
+            Heat heat=frame.heat;
+            var tip=matrix.transform(new org.joml.Vector4f(heat.x,heat.y,heat.z,1));
+            var top=matrix.transform(new org.joml.Vector4f(heat.x,heat.y+heat.height,heat.z,1));
+            if(tip.w>.001F && top.w>.001F) {
+                glUniform4f(uniform("Axis"),.5F+.5F*tip.x/tip.w,.5F+.5F*tip.y/tip.w,
+                        .5F+.5F*top.x/top.w,.5F+.5F*top.y/top.w);
+                glUniform2f(uniform("Heat"),heat.age,heat.strength);
+            } else glUniform2f(uniform("Heat"),0,0);
             glUniform1i(uniform("Samples"), frame.samples);
             var shape=com.nstut.celestialnail.CinematicDustShape.at(frame.age,frame.radius,frame.height);
             glUniform4f(uniform("DustFront"),shape.front(),shape.width(),shape.curtainHeight(),shape.drop());
@@ -136,6 +157,15 @@ public final class ProceduralCinematicPass {
             glAttachShader(program, vertex); glAttachShader(program, fragment); glLinkProgram(program);
             if (glGetProgrami(program, GL_LINK_STATUS) == GL_FALSE)
                 throw new IllegalStateException(glGetProgramInfoLog(program));
+            glActiveTexture(GL_TEXTURE2);
+            vapor=glGenTextures();
+            glBindTexture(GL_TEXTURE_3D,vapor);
+            byte[] noise=VaporNoise.create();
+            int size=VaporNoise.SIZE;
+            var data=java.nio.ByteBuffer.allocateDirect(noise.length).put(noise).flip();
+            glTexImage3D(GL_TEXTURE_3D,0,GL_RG8,size,size,size,0,GL_RG,GL_UNSIGNED_BYTE,data);
+            glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
             vao = glGenVertexArrays(); sourceFbo = glGenFramebuffers(); outputFbo = glGenFramebuffers();
         } finally {
             if (vertex != 0) glDeleteShader(vertex);
@@ -169,7 +199,8 @@ public final class ProceduralCinematicPass {
         if (outputFbo != 0) glDeleteFramebuffers(outputFbo);
         if (color != 0) glDeleteTextures(color);
         if (depth != 0) glDeleteTextures(depth);
-        program = vao = sourceFbo = outputFbo = color = depth = width = height = 0;
+        if(vapor!=0) glDeleteTextures(vapor);
+        vapor = program = vao = sourceFbo = outputFbo = color = depth = width = height = 0;
     }
 
     private static final class State implements AutoCloseable {
@@ -182,7 +213,8 @@ public final class ProceduralCinematicPass {
         final int unpack = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
         final int active = glGetInteger(GL_ACTIVE_TEXTURE);
         final int[] viewport = new int[4], mask = new int[4];
-        final int[] textures = new int[2], samplers = new int[2];
+        final int[] textures = new int[2], samplers = new int[3];
+        final int volume;
         final boolean depthTest = glIsEnabled(GL_DEPTH_TEST), depthWrite = glGetBoolean(GL_DEPTH_WRITEMASK);
         final boolean blend = glIsEnabled(GL_BLEND), cull = glIsEnabled(GL_CULL_FACE), scissor = glIsEnabled(GL_SCISSOR_TEST);
         final boolean srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
@@ -194,6 +226,9 @@ public final class ProceduralCinematicPass {
                 textures[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
                 if (samplerObjects) samplers[i] = glGetInteger(GL33C.GL_SAMPLER_BINDING);
             }
+            glActiveTexture(GL_TEXTURE2);
+            volume=glGetInteger(GL_TEXTURE_BINDING_3D);
+            if(samplerObjects) samplers[2]=glGetInteger(GL33C.GL_SAMPLER_BINDING);
             glActiveTexture(active);
         }
         public void close() {
@@ -203,6 +238,9 @@ public final class ProceduralCinematicPass {
                 glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, textures[i]);
                 if (samplerObjects) GL33C.glBindSampler(i, samplers[i]);
             }
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_3D,volume);
+            if(samplerObjects) GL33C.glBindSampler(2,samplers[2]);
             glActiveTexture(active);
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpack);
             glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
