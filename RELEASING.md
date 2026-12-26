@@ -4,6 +4,8 @@
 
 [Jenkinsfile](Jenkinsfile) invokes the central Jenkins library on main. Jenkins runs eligible same-repository owner PRs from a centrally controlled pipeline pinned to the reviewed source SHA. Fork PRs and drafts do not run on private workers. Contributors can run the [local checks](TESTING.md).
 
+Both jobs request a general Linux Gradle worker with 8 GiB of memory. The fleet allocator can select any eligible worker with sufficient headroom. The client checks use Xvfb and software OpenGL, so they need no dedicated GPU or specific host.
+
 The pipeline builds the pinned Perfomant Boom dependency, runs Python contracts, shared tests, five builds and NeoForge 1.21.1 GameTests, then stages the production JARs before compiling test fixtures. Four packaged clients run with and without Sodium Extras under Xvfb. Each report must match the SHA-512 of its staged JAR.
 
 ## Prepare a release
