@@ -2,13 +2,13 @@
 
 The Nail stands 72 blocks tall at scale 1. The crystal point anchors the model at the entity origin. The body, orbiting cube shards and portal scale together.
 
-The Chasm sequence in [Stone and Contracts at 1:04](https://www.youtube.com/watch?v=LpIv4B5oSlc&t=64s) informed the proportions, stepped collar, chipped crest and exposed blue point. The [activation cutscene at 1:16](https://www.youtube.com/watch?v=tRXH_pFzxOA&t=76s) shows the window and diamond pattern from another angle. The crest profile and hidden fractures are interpretations. The mesh uses eight flat sides, square ribs and a hand-pixelled palette shared across all five loader targets.
+The Chasm sequence in [Stone and Contracts at 1:04](https://www.youtube.com/watch?v=LpIv4B5oSlc&t=64s) informed the proportions, stepped collar, chipped crest and exposed blue point. The [activation cutscene at 1:16](https://www.youtube.com/watch?v=tRXH_pFzxOA&t=76s) shows the window and diamond pattern from another angle. The crest profile and hidden fractures are interpretations. The mesh uses eight flat shaft panels, a flared collar with interwoven beveled bands, a ribbed overhang and a smooth pixel palette shared across all five loader targets.
 
 ## Texture scale
 
-Each texel spans 1/16 of a local model unit, about 0.59 blocks at the default height. Each facet gets two perpendicular unit axes, with the texture origin snapped to a whole pixel. Long facets are subdivided during baking to stay within one 16 × 16 tile. Clipped surfaces interpolate these coordinates. Fragments retain the original exterior mapping as they move and use the same scale on the cut surfaces.
+The generator packs the four 627 × 627 quadrants of `tools/nail-materials.png` at their supplied resolution. The blue channel uses a deeper azure palette while keeping the source pixel pattern. The 5,016 × 627 atlas includes highlighted glass and the three effect tiles. Each source texel spans 1/480 of a local model unit, about 0.020 blocks at the default height. Broad clusters of similar colors form the visible pixel pattern. Each facet gets two perpendicular unit axes, with the texture origin snapped to a whole pixel. Long facets are subdivided during baking to stay within one 627 × 627 tile. Clipped surfaces interpolate these coordinates. Fragments retain the original exterior mapping as they move and use the same scale on the cut surfaces.
 
-The mesh uses 4,138 quads including the fifteen orbiting shards and triangles encoded as quads. Compare the [previous design](celestial-nail-model-before.png) with the current export below.
+The mesh uses 6,372 quads including the fifteen orbiting shards and triangles encoded as quads. Compare the [previous design](celestial-nail-model-before.png) with the current export below.
 
 ![Offline mesh preview](celestial-nail-model-preview.png)
 

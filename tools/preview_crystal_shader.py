@@ -33,7 +33,7 @@ for face_index,row in enumerate(rows):
     for i in [0,1,2,0,2,3]:
         u,v=row[15:23].reshape(4,2)[i] if len(row)>=23 else [(0,0),(1,0),(1,1),(0,1)][i]
         if mat in (3,4,6):uv=(2+mat+u*.9,seed+v*.9)
-        else:uv=((mat*16+.5+u*15)/128,(.5+v*15)/16)
+        else:uv=((mat*627+.5+u*626)/5016,(.5+v*626)/627)
         verts.append([*points[i],shade,shade,shade,1,*uv])
         if face_index<body_count and mat>=3:
             p=points[i]+normal*.002

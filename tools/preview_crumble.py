@@ -21,7 +21,7 @@ base=data[0,1:].reshape(faces,15);materials=base[:,0].astype(int);shade=base[:,1
 uv=np.frombuffer(raw[8:uv_end],dtype='>f4').reshape(faces,4,2)[:,[0,1,2,0,2,3]]
 seed=np.mod((np.array(base[:,3]*np.float32(17)+base[:,4]*np.float32(31)+base[:,5]*np.float32(47),dtype='f4').view('u4')&0x7fffffff),251)
 vertex=np.zeros((faces,6,9),dtype='f4');vertex[:,:,3:6]=shade[:,None,None];vertex[:,:,6]=1
-vertex[:,:,7]=(materials[:,None]*16+.5+uv[:,:,0]*15)/128;vertex[:,:,8]=(.5+uv[:,:,1]*15)/16
+vertex[:,:,7]=(materials[:,None]*627+.5+uv[:,:,0]*626)/5016;vertex[:,:,8]=(.5+uv[:,:,1]*626)/627
 crystal=np.isin(materials,[3,4,6]);vertex[crystal,:,7]=2+materials[crystal,None]+uv[crystal,:,0]*.9;vertex[crystal,:,8]=seed[crystal,None]+uv[crystal,:,1]*.9
 vbo=ctx.buffer(vertex.tobytes());vao=ctx.vertex_array(program,[(vbo,'3f 4f 2f','Position','Color','UV0')])
 size=(640,800);fbo=ctx.simple_framebuffer(size);fbo.use();ctx.enable(moderngl.DEPTH_TEST|moderngl.BLEND)

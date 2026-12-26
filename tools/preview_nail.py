@@ -33,7 +33,8 @@ def render(box, yaw, pitch, center, scale):
         alpha=row[14] if len(row)>14 else 1
         v=(points-np.array(center))@rot.T
         v[:,0]=v[:,0]*scale+w/2; v[:,1]=h/2-v[:,1]*scale
-        uv=row[15:23].reshape(4,2)*15 if len(row)>=23 else np.array([[0,0],[15,0],[15,15],[0,15]],float)
+        size=atlas.shape[0]
+        uv=(row[15:23].reshape(4,2) if len(row)>=23 else np.array([[0,0],[1,0],[1,1],[0,1]],float))*(size-1)
         for ids in [(0,1,2),(0,2,3)]:
             p=v[list(ids)]; tex=uv[list(ids)]
             lo=np.maximum(np.floor(p[:,:2].min(axis=0)).astype(int),0)
@@ -48,22 +49,22 @@ def render(box, yaw, pitch, center, scale):
             sl=np.s_[lo[1]:hi[1]+1,lo[0]:hi[0]+1]
             mask=(a>=0)&(b>=0)&(c>=0)&(z>depth[sl])
             if not mask.any():continue
-            u=np.clip(np.rint(a*tex[0,0]+b*tex[1,0]+c*tex[2,0]),0,15).astype(int)
-            t=np.clip(np.rint(a*tex[0,1]+b*tex[1,1]+c*tex[2,1]),0,15).astype(int)
-            color=np.clip(atlas[t,u+mat*16]*shade,0,255).astype(np.uint8)
+            u=np.clip(np.rint(a*tex[0,0]+b*tex[1,0]+c*tex[2,0]),0,size-1).astype(int)
+            t=np.clip(np.rint(a*tex[0,1]+b*tex[1,1]+c*tex[2,1]),0,size-1).astype(int)
+            color=np.clip(atlas[t,u+mat*size]*shade,0,255).astype(np.uint8)
             rgb[sl][mask]=(color[mask]*alpha+rgb[sl][mask]*(1-alpha)).astype(np.uint8)
             if alpha>.99: depth[sl][mask]=z[mask]
     canvas.paste(Image.fromarray(rgb),(x0,y0))
 
 def contact_sheet():
     global background
-    background=(210,214,218)
+    background=(246,242,235)
     draw.text((35,20),'CELESTIAL NAIL / MODEL REVIEW',font=font,fill=(39,48,61))
     draw.text((35,54),'Actual entity geometry + nearest-neighbor game atlas / neutral daylight / offline render',font=small,fill=(74,87,103))
     for i,(angle,title) in enumerate([(math.pi,'FRONT'),(0,'BACK'),(math.pi/2,'LEFT'),(-math.pi/2,'RIGHT')]):
         render((20+i*325,98,315,1160),angle,0,(0,3.80,0),132)
         draw.text((40+i*325,1270),title,font=small,fill=(44,63,78))
-    render((1340,98,810,430),2.2,.18,(0,7.13,0),315)
+    render((1340,98,810,430),2.82,.18,(0,7.13,0),315)
     draw.text((1360,540),'CROWN / BEVELED TRACERY / CHIPPED CREST',font=small,fill=(44,63,78))
     render((1340,580,395,340),0,-math.pi/2,(0,7.42,0),130)
     render((1755,580,395,340),0,math.pi/2,(0,0,0),130)

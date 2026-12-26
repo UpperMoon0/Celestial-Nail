@@ -73,7 +73,7 @@ class CelestialNailMeshTest {
             for (int j = 0; j < i; j++) {
                 var q = points[j];
                 double length = Math.hypot(Math.hypot(p.x()-q.x(),p.z()-q.z()),p.y()-q.y());
-                assertEquals(length / CelestialNailMesh.PIXEL, 15 * Math.hypot(s-u[j],t-v[j]), .0001);
+                assertEquals(length / CelestialNailMesh.PIXEL, (CelestialNailMesh.TILE-1) * Math.hypot(s-u[j],t-v[j]), .0005);
             }
         });
     }

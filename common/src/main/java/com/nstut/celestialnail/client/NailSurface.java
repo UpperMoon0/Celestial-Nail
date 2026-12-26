@@ -15,7 +15,8 @@ public final class NailSurface {
     public static Sample sample(Face face,Point point,float s,float t,float alpha,float age) {
         int material=face.material();
         int tile=material>=8?6:material;
-        float u=(tile*16+.5F+s*15)/128F, v=(.5F+t*15)/16F;
+        int size = CelestialNailMesh.TILE;
+        float u=(tile*size+.5F+s*(size-1))/(8*size), v=(.5F+t*(size-1))/size;
         float red=1,green=1,blue=1;
         if(age>=0 && (material==3 || material==4 || material==6)) {
             // A restrained per-entity glint; RGB remains tint, never an encoded animation clock.
