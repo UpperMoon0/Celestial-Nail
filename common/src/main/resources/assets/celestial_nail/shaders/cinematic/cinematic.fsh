@@ -4,6 +4,7 @@ uniform sampler2D Depth;
 uniform mat4 InverseViewProjection;
 uniform vec2 PixelSize;
 uniform vec4 Axis; // screen endpoints of the falling shaft
+uniform vec3 HeatDepth; // positive eye distances of tip and crown, model height
 uniform vec2 Heat; // launch age and accessibility-scaled amplitude
 uniform vec3 Center; // Impact origin relative to the camera, avoiding large-coordinate precision loss.
 uniform vec4 Event; // age, crater radius, nail height, dust envelope
@@ -195,9 +196,22 @@ void main() {
         vec2 v=(Axis.zw-Axis.xy)*aspect;
         float size=clamp(length(v),.04,2.);
         vec2 q=(uv-Axis.xy)*aspect/size;
-        vec2 up=v/max(length(v),.0001);
+        float projected=length(v);
+        vec2 up=projected>.0001?v/projected:vec2(0.,1.);
         vec2 local=vec2(dot(q,vec2(up.y,-up.x)),dot(q,up));
-        float d=length(vec2(local.x,local.y-clamp(local.y,0.,.92)));
+        float span=min(1.,projected/size);
+        float d=length(vec2(local.x,local.y-clamp(local.y,0.,.92*span)));
+#ifndef STUDIO
+        // Perspective-correct eye distance at the nearest point along the projected axis.
+        float along=clamp(local.y/max(span,.0001),0.,1.);
+        float axisDepth=projected<.0001?min(HeatDepth.x,HeatDepth.y)
+                :1./mix(1./HeatDepth.x,1./HeatDepth.y,along);
+        float sceneDepth=texture(Depth,uv).r;
+        if(sceneDepth<.99999) {
+            vec4 hit=InverseViewProjection*vec4(uv*2.-1.,sceneDepth*2.-1.,1.);
+            if(1./hit.w+HeatDepth.z*.1<axisDepth)d=1.;
+        }
+#endif
         if(d<.55) {
             float mask=Heat.y*exp(-d*8.)*(1.-smoothstep(1.,1.32,local.y));
             vec3 flow=vec3(local*vec2(19.,6.),Heat.x*.09);
@@ -301,7 +315,7 @@ void main() {
         vec2 cloud=vapor(vec3(q*vec2(1.7,.26),u*.009));
         float beam=pow(cloud.g,7.)+pow(cloud.r,9.);
         float fade=(1.-smoothstep(.22,.62,abs(q.x)))*rise*(1.-smoothstep(8.,15.,u));
-        rgb+=vec3(1.,.69,.29)*fade*band*(.21+beam*7.);
+        rgb+=vec3(1.,.69,.29)*fade*band*(.21+beam*7.)*clamp(Grade.x,0.,1.);
     }
     if (Grade.x>.001) {
         float amount=clamp(Grade.x,0.0,1.0);

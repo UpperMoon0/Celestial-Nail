@@ -9,6 +9,21 @@ import static com.nstut.celestialnail.client.CelestialNailMesh.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NailEffectsTest {
+    @Test void removalFreezesFlightAndOnlyBreaksExposedStone() {
+        assertEquals(NailEffects.yaw(280,40,-1,0),NailEffects.yaw(300,60,-1,20),.0001F);
+        assertEquals(0,NailEffects.removal(96,204,0,72,32,30,-1,20).span());
+        var partial=NailEffects.removal(96,204,0,72,32,120,-1,20);
+        assertEquals(54,partial.span(),.001);
+        assertEquals(204,partial.tip()+partial.span(),.001);
+        assertEquals(-CataclysmTimeline.pierceDepth(32,72,5),
+                NailEffects.removal(96,204,0,72,32,300,25,20).tip(),.001);
+    }
+
+    @Test void cameraFacingNailWinsWhenEqualStrengthEventsOverlap() {
+        assertTrue(NailEffects.priority(1,120,1)>NailEffects.priority(1,80,-1));
+        assertTrue(NailEffects.priority(1,80,1)>NailEffects.priority(1,120,1));
+    }
+
     private static IdentityHashMap<List<Face>, Float> layers(float age, float launch, float impact, int mode) {
         var result = new IdentityHashMap<List<Face>, Float>();
         NailEffects.emit(age, launch, impact, -1, 72, 108, 0, mode, (mesh,y,w,h,yaw,alpha) -> {

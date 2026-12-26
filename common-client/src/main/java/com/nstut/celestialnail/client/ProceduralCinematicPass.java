@@ -108,6 +108,7 @@ public final class ProceduralCinematicPass {
                 glUniform4f(uniform("Axis"),.5F+.5F*tip.x/tip.w,.5F+.5F*tip.y/tip.w,
                         .5F+.5F*top.x/top.w,.5F+.5F*top.y/top.w);
                 glUniform2f(uniform("Heat"),heat.age,heat.strength);
+                glUniform3f(uniform("HeatDepth"),tip.w,top.w,heat.height);
             } else glUniform2f(uniform("Heat"),0,0);
             glUniform1i(uniform("Samples"), frame.samples);
             glUniform1i(uniform("Crumbling"),frame.crumbling?1:0);
@@ -164,7 +165,17 @@ public final class ProceduralCinematicPass {
             byte[] noise=VaporNoise.create();
             int size=VaporNoise.SIZE;
             var data=java.nio.ByteBuffer.allocateDirect(noise.length).put(noise).flip();
-            glTexImage3D(GL_TEXTURE_3D,0,GL_RG8,size,size,size,0,GL_RG,GL_UNSIGNED_BYTE,data);
+            // Atlas uploads can leave non-default unpack strides and offsets on this context.
+            int[] fields={GL_UNPACK_ALIGNMENT,GL_UNPACK_ROW_LENGTH,GL_UNPACK_IMAGE_HEIGHT,
+                    GL_UNPACK_SKIP_PIXELS,GL_UNPACK_SKIP_ROWS,GL_UNPACK_SKIP_IMAGES};
+            int[] saved=new int[fields.length];
+            for(int i=0;i<fields.length;i++) saved[i]=glGetInteger(fields[i]);
+            try {
+                for(int field:fields) glPixelStorei(field,field==GL_UNPACK_ALIGNMENT?1:0);
+                glTexImage3D(GL_TEXTURE_3D,0,GL_RG8,size,size,size,0,GL_RG,GL_UNSIGNED_BYTE,data);
+            } finally {
+                for(int i=0;i<fields.length;i++) glPixelStorei(fields[i],saved[i]);
+            }
             glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
             glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
             vao = glGenVertexArrays(); sourceFbo = glGenFramebuffers(); outputFbo = glGenFramebuffers();

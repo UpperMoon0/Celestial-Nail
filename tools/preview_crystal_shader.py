@@ -88,7 +88,7 @@ vs=vs.replace('texCoord0=UV0;', '''texCoord0=UV0;
  if(UV0.x < -3.5 && UV0.x > -5.5)texCoord0.y=1.0-mod(PreviewAge,100.0)/100.0;''')
 fs=shader(assets/'minecraft/shaders/core/celestial_nail_sky.fsh').replace('#version 150','#version 300 es\nprecision highp float;')
 b64=lambda data:base64.b64encode(data).decode('ascii')
-data={'vertex':vs,'fragment':fs,'model':b64(vertices.tobytes()),'pulse':b64(pulse_vertices.tobytes()),'atlas':b64(teximage.tobytes())}
+data={'vertex':vs,'fragment':fs,'model':b64(vertices.tobytes()),'pulse':b64(pulse_vertices.tobytes()),'size':teximage.size,'atlas':b64(teximage.tobytes())}
 html=(ROOT/'tools/nail_shader_preview.html').read_text(encoding='utf-8-sig').replace('__PREVIEW_DATA__',json.dumps(data))
 (out/'preview.html').write_text(html,encoding='utf-8')
 print('Animation, camera, pulse and loop checks passed. Offline viewer:',out/'preview.html')

@@ -22,10 +22,26 @@ public final class NailEffects {
         return mesh==PORTAL_CORE || mesh==PORTAL_HALO || mesh==PORTAL_RIM || mesh==PORTAL_SPARKS;
     }
 
+    public record Removal(double tip,float span) {}
+
+    /** Freeze the anchor at removal. Only the part below the rift can shed dust. */
+    public static Removal removal(double y,double portal,double hit,float height,float power,
+                                  float summoned,float impact,float crumble) {
+        if(impact>=0) return new Removal(hit-CataclysmTimeline.pierceDepth(power,height,
+                Math.max(0,impact-crumble)),height);
+        float offset=(float)(portal-y);
+        float hidden=CelestialNailVisuals.emergenceOffset(offset,summoned-crumble);
+        return new Removal(y+hidden,Math.min(height,Math.max(0,offset-hidden)));
+    }
+
+    public static double priority(float intensity,double distance,double facing) {
+        return intensity*(.05+.95*Math.max(0,facing))/(1+distance/256);
+    }
+
     public static float yaw(float age,float launch,float impact,float crumble) {
         float elapsed=Math.max(0,age-Math.max(0,crumble));
         if(launch<0) return elapsed*.12F;
-        float flight=Math.max(0,launch-Math.max(0,impact));
+        float flight=Math.max(0,launch-Math.max(0,Math.max(impact,crumble)));
         return (age-launch)*.12F + flight*.12F + .75F*flight*smooth(flight/30);
     }
 

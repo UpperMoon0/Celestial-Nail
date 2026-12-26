@@ -14,6 +14,12 @@ Fabric Loader must be at least 0.18.4. The NeoForge 1.21.1 artifact requires Neo
 
 Install matching game/loader JARs on the server and clients. Use the runnable artifacts, excluding sources, dev, and dev-shadow JARs. Remove obsolete copies from `mods` when updating. Nail does not embed Boom. Fabric 1.21.1 still needs Architectury for Nail even though Boom's Fabric 1.21.1 implementation does not.
 
+## Rendering in 0.3.0
+
+The update keeps the same loader and Boom requirements. No shader pack is required. The storm, hover glow, launch distortion, impact grade and volumetric dust use an OpenGL compositor. If it fails, the model, debris and ordinary particles still render. Shader packs can change fog, lighting and visibility. A Fabric 1.21.1 check with Iris 1.8.8, Sodium 0.6.13 and Complementary Reimagined r5.9.3 showed partial obstruction of the emblem in some views. Other pack combinations need separate testing.
+
+See [client cinematic preferences](REFERENCE.md#client-cinematic-preferences) for flash, shake and dust settings. Full mode includes bright flashes.
+
 ## World behavior and other mods
 
 Nail's direct terrain mutations intentionally bypass `mobGriefing` and normal explosion/player-break filters, including those FTB Chunks claim protections. Restrict the administrator commands; do not treat a claim as protection against a Nail strike.

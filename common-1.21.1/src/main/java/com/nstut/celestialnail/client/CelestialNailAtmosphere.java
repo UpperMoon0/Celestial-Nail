@@ -12,7 +12,7 @@ import java.util.*;
 
 /** Client-only atmosphere; bounded particles and no simulated debris entities or chunk tickets. */
 public final class CelestialNailAtmosphere {
-    private static final Map<UUID, Echo> ECHOES=new HashMap<>();
+    private static final Map<UUID, Echo> ECHOES=new LinkedHashMap<>();
     private static final Random RANDOM=new Random(729);
     private static Object world;
     private static int budget;
@@ -33,11 +33,11 @@ public final class CelestialNailAtmosphere {
         Minecraft mc=Minecraft.getInstance();
         resetWorld(mc.level);
         CinematicSettings.load(mc.gameDirectory.toPath());
+        // Spawn can arrive before synchronized clocks. Do not consume cues on defaults.
+        if(nail.nailId().isEmpty())return;
         CelestialNailPortalSound.tickEntity(nail);
         Echo echo=ECHOES.computeIfAbsent(nail.getUUID(), id->new Echo(nail));
-        // A newly constructed client entity has idle defaults until its metadata arrives.
-        // Only a fully identified Nail may arm the late-delivery grace.
-        if(!nail.nailId().isEmpty()) echo.pulse.observe(nail.impactAge(0));
+        echo.pulse.observe(nail.impactAge(0));
         echo.nail=nail; echo.center=nail.impactAge(0)>=0?nail.impactOrigin():nail.position();
         if (nail.impactAge(0)>=0) echo.impact=nail.level().getGameTime()-(long)nail.impactAge(0);
     }
@@ -51,6 +51,10 @@ public final class CelestialNailAtmosphere {
         Minecraft mc=Minecraft.getInstance();
         if(mc.player==null) return 0;
         return CataclysmTimeline.horizontalFade(Math.hypot(x-mc.player.getX(),z-mc.player.getZ()),mc.options.getEffectiveRenderDistance()*16.0);
+    }
+    private static NailEffects.Removal removal(CelestialNailEntity n,float partial) {
+        return NailEffects.removal(n.getPosition(partial).y,n.portalY(),n.impactOrigin().y,n.nailHeight(),
+                n.power(),n.summonAge(partial),n.impactAge(partial),n.crumbleAge(partial));
     }
     public static float farPlane(float original) { return (float)Math.max(original,farPlane); }
     public static void tick() {
@@ -90,9 +94,10 @@ public final class CelestialNailAtmosphere {
                 if(e.drone!=null){e.drone.finish();e.drone=null;}
                 farPlane=Math.max(farPlane,Math.abs(n.getY()+h-mc.player.getY())+128);
                 float crumble=n.crumbleAge(0);
-                if(crumble>6 && crumble<42) for(int j=0;j<6;j++) {
+                var debris=removal(n,0);
+                if(debris.span()>.01F && crumble>6 && crumble<42) for(int j=0;j<6;j++) {
                     double band=Math.min(1,Math.max(0,(crumble-6)/14));
-                    double y=n.getY()+h*band+random(h*.075)-Math.pow(Math.max(0,crumble-20),2)*h*.0012;
+                    double y=debris.tip()+debris.span()*Math.min(1,band+random(.075))-Math.pow(Math.max(0,crumble-20),2)*h*.0012;
                     particle(new BlockParticleOption(ParticleTypes.BLOCK,Blocks.STONE.defaultBlockState()),n.getX()+random(h*.1),y,n.getZ()+random(h*.1),random(.08),-.3,random(.08));
                     if(j<3)particle(ParticleTypes.CLOUD,n.getX()+random(h*.1),y,n.getZ()+random(h*.1),0,-.05,0);
                 }
@@ -192,6 +197,7 @@ public final class CelestialNailAtmosphere {
         Vec3 impactCenter=Vec3.ZERO;
         Echo selected=null;
         float selectedAge=-1, selectedDust=0;
+        double stormPriority=0,heatPriority=0;
         double range=mc.options.getEffectiveRenderDistance()*16.0;
         float accessibility=mc.options.screenEffectScale().get().floatValue();
         for(Echo e:ECHOES.values()) {
@@ -202,6 +208,7 @@ public final class CelestialNailAtmosphere {
             float launch=n.launchAge(partial);
             float summoned=n.summonAge(partial);
             if(n.isCrumbling()) {
+                if(removal(n,partial).span()<=.01F)continue;
                 float t=n.crumbleAge(partial);
                 float dust=CinematicSettings.dustSamples==0?0:visible*CelestialNailVisuals.smooth((t-3)/7)
                         *(1-CelestialNailVisuals.smooth((t-34)/20));
@@ -210,15 +217,21 @@ public final class CelestialNailAtmosphere {
                 continue;
             }
             float amount=visible*CelestialNailVisuals.smooth(summoned/34)*(1-CelestialNailVisuals.smooth(age/40));
-            if(amount>storm.amount()) {
+            Vec3 anchor=new Vec3(n.getX(),n.portalY(),n.getZ()).subtract(camera);
+            double rank=NailEffects.priority(amount,anchor.length(),forward.dot(anchor.normalize()));
+            if(rank>stormPriority) {
+                stormPriority=rank;
                 storm=new ProceduralCinematicPass.Storm((float)(n.getX()-camera.x),(float)(n.portalY()-camera.y),
                         (float)(n.getZ()-camera.z),n.nailHeight(),summoned,CataclysmTimeline.charge(launch),amount);
             }
             if(age<0) {
                 float strength=CataclysmTimeline.charge(launch)*visible*accessibility
                         *(CinematicSettings.impactMode==2?1:CinematicSettings.impactMode==1?.24F:0);
-                if(strength>heat.strength()) {
-                    Vec3 tip=n.getPosition(partial).subtract(camera);
+                Vec3 tip=n.getPosition(partial).subtract(camera);
+                Vec3 middle=tip.add(0,n.nailHeight()*.5,0);
+                double heatRank=NailEffects.priority(strength,middle.length(),forward.dot(middle.normalize()));
+                if(heatRank>heatPriority) {
+                    heatPriority=heatRank;
                     heat=new ProceduralCinematicPass.Heat((float)tip.x,(float)tip.y,(float)tip.z,
                             n.nailHeight(),launch,strength);
                 }
@@ -242,16 +255,15 @@ public final class CelestialNailAtmosphere {
         if(selected==null) return new ProceduralCinematicPass.Frame(flashStrength,0,-1,0,0,0,0,0,atmosphere,0,pulseAge,CinematicSettings.impactMode,(float)impactCenter.x,(float)impactCenter.y,(float)impactCenter.z,heat,storm,false);
         Vec3 center=selected.center.subtract(camera);
         var nail=selected.nail;
+        float span=nail.nailHeight();
         if(nail.isCrumbling()) {
-            float impact=nail.impactAge(partial);
-            center=impact>=0?nail.impactOrigin().add(0,-CataclysmTimeline.pierceDepth(nail.power(),nail.nailHeight(),
-                    Math.max(0,impact-selectedAge)),0):nail.getPosition(partial).add(0,
-                    CelestialNailVisuals.emergenceOffset((float)(nail.portalY()-nail.getY()),nail.summonAge(partial)-selectedAge),0);
-            center=center.subtract(camera);
+            var debris=removal(nail,partial);
+            span=debris.span();
+            center=new Vec3(nail.getX(),debris.tip(),nail.getZ()).subtract(camera);
         }
         return new ProceduralCinematicPass.Frame(flashStrength,
                 selectedDust,selectedAge,
-                selected.nail.power(),selected.nail.nailHeight(),(float)center.x,(float)center.y,(float)center.z,
+                nail.power(),span,(float)center.x,(float)center.y,(float)center.z,
                 atmosphere,CinematicSettings.dustSamples,pulseAge,CinematicSettings.impactMode,(float)impactCenter.x,(float)impactCenter.y,(float)impactCenter.z,heat,storm,nail.isCrumbling());
     }
     private static double random(double range) {return (RANDOM.nextDouble()*2-1)*range;}

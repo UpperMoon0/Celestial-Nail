@@ -8,7 +8,7 @@ from PIL import Image,ImageDraw
 root=Path(__file__).resolve().parents[1]
 jhome=Path(os.environ.get('JAVA_HOME',str(Path.home()/'.gradle/jdks/jetbrains_s_r_o_-21-amd64-windows.2')))
 java=jhome/'bin/java.exe';javac=jhome/'bin/javac.exe'
-sources=[root/'common/src/main/java/com/nstut/celestialnail/CelestialNailVisuals.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailMesh.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailFracture.java',root/'tools/ExportNailFracture.java']
+sources=[root/'common/src/main/java/com/nstut/celestialnail/CelestialNailVisuals.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailMesh.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailFracture.java',root/'common/src/main/java/com/nstut/celestialnail/client/ImpactRubble.java',root/'common/src/main/java/com/nstut/celestialnail/client/NailSurface.java',root/'tools/ExportNailFracture.java']
 subprocess.run([str(javac),'-d',str(root/'build/preview-model'),*map(str,sources)],check=True)
 binary=root/'build/fracture-frames.bin'
 subprocess.run([str(java),'-cp',str(root/'build/preview-model'),'ExportNailFracture',str(binary)],check=True)

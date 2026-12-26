@@ -63,7 +63,7 @@ public final class ExportNailEffects {
     }
 
     // Show manual removal from hover separately, after the impact example.
-    private static final int DEMO=100, REMOVE=DEMO+20, END=REMOVE+100;
+    private static final int DEMO=100, REMOVE=DEMO+20, END=REMOVE+110;
     private static final List<CelestialNailFracture.Piece> pieces=java.util.stream.Stream.concat(
             CelestialNailFracture.BODY.stream(),CelestialNailFracture.SHARDS.stream()).toList();
 
@@ -127,17 +127,20 @@ public final class ExportNailEffects {
             cues.tick(tick,tick-LAUNCH,tick-hit,24,tick<hit?.85F:.96F,
                     (event,gain)->tracks.add(new Sound(event.equals("aftershock")?"shockwave":event,gain,delay,"")));
         }
+        // No impact tail should play under the independent removal demonstration.
+        double cut=(hit+DEMO)/20.0;
         tracks.add(new Sound("crumble",.9F,(hit+REMOVE)*50,""));
         List<String> command=new ArrayList<>(List.of("ffmpeg","-v","error","-y"));
         StringBuilder filters=new StringBuilder(),inputs=new StringBuilder();
         for(int i=0;i<tracks.size();i++) {
             var t=tracks.get(i);
             command.addAll(List.of("-i","common/src/main/resources/assets/celestial_nail/sounds/"+t.name+".ogg"));
-            filters.append("["+i+":a]volume="+t.gain+t.filter+",adelay="+t.delay+":all=1[a"+i+"];");
+            String transition=t.name.equals("crumble")?"":",afade=t=out:st="+(cut-.45)+":d=0.45,atrim=end="+cut;
+            filters.append("["+i+":a]volume="+t.gain+t.filter+",adelay="+t.delay+":all=1"+transition+"[a"+i+"];");
             inputs.append("[a"+i+"]");
         }
         double end=(hit+END)/20.0;
-        filters.append(inputs).append("amix=inputs="+tracks.size()+":normalize=0,alimiter=limit=0.89:level=0:latency=1,afade=t=out:st="+(end-.82)+":d=0.82,atrim=end="+end);
+        filters.append(inputs).append("amix=inputs="+tracks.size()+":normalize=0,alimiter=limit=0.89:level=0:latency=1,afade=t=out:st="+(end-.12)+":d=0.12,atrim=end="+end);
         Path wav=html.resolveSibling(html.getFileName().toString()+".wav");
         command.addAll(List.of("-filter_complex",filters.toString(),"-ar","48000",wav.toString()));
         if(new ProcessBuilder(command).inheritIO().start().waitFor()!=0) throw new java.io.IOException("Mix failed");
