@@ -4,108 +4,179 @@ import com.nstut.celestialnail.CelestialNailVisuals;
 import java.util.*;
 import static com.nstut.celestialnail.client.CelestialNailMesh.*;
 
-/** Baked, thick fracture shells; all faces in a fragment share one rigid transform. */
+/** Baked solid sections; all faces in a fragment share one rigid transform. */
 public final class CelestialNailFracture {
     public record Piece(List<Face> faces, Point pivot, float seed, boolean chip) {}
-    public record Motion(Point pivot,float cosY,float sinY,float cosZ,float sinZ,float dx,float dy,float dz,float alpha) {
-        public Point rotateNormal(Point n) {
-            float rx=n.x()*cosY-n.z()*sinY, rz=n.x()*sinY+n.z()*cosY;
-            return new Point(rx*cosZ-n.y()*sinZ,rx*sinZ+n.y()*cosZ,rz);
+    public record Motion(Point pivot,Point axis,float cosine,float sine,float dx,float dy,float dz,float alpha) {
+        public Point rotateNormal(Point v) {
+            // Independent spin axes let the broken ends turn into the light.
+            return v.mul(cosine).add(axis.cross(v).mul(sine)).add(axis.mul(axis.dot(v)*(1-cosine)));
         }
         public Point apply(Point p) {
-            float x=p.x()-pivot.x(), y=p.y()-pivot.y(), z=p.z()-pivot.z();
-            float rx=x*cosY-z*sinY, rz=x*sinY+z*cosY;
-            return new Point(pivot.x()+rx*cosZ-y*sinZ+dx,pivot.y()+rx*sinZ+y*cosZ+dy,pivot.z()+rz+dz);
+            Point r=rotateNormal(p.sub(pivot));
+            return new Point(pivot.x()+r.x()+dx,pivot.y()+r.y()+dy,pivot.z()+r.z()+dz);
         }
     }
-    public static final List<Piece> BODY=bake(CelestialNailMesh.BODY);
-    public static final List<Piece> SHARDS=bake(CelestialNailMesh.SHARDS);
+    public static final List<Piece> BODY=bake();
+    public static final List<Piece> SHARDS=orbitingShards();
     private CelestialNailFracture() {}
-    private static List<Piece> bake(List<Face> source) {
-        Map<Integer,List<Face>> groups=new LinkedHashMap<>();
-        for(Face original:source) for(Face f:split(original)) {
-            float x=(f.a().x()+f.b().x()+f.c().x()+f.d().x())*.25F;
-            float y=(f.a().y()+f.b().y()+f.c().y()+f.d().y())*.25F;
-            float z=(f.a().z()+f.b().z()+f.c().z()+f.d().z())*.25F;
-            int sector=(int)Math.floor((Math.atan2(z,x)+Math.PI)*4/Math.PI);
-            int key=(int)Math.floor(y/.48F)*8+Math.min(7,sector);
-            var faces=groups.computeIfAbsent(key,k->new ArrayList<>());faces.add(f);
-            // Give large exposed surfaces thickness without multiplying tiny trim geometry.
-            Point cross=f.b().sub(f.a()).cross(f.c().sub(f.a()));
-            if(cross.x()*cross.x()+cross.y()*cross.y()+cross.z()*cross.z()<.000025F)continue;
-            // Some baked quads have reversed winding (the renderer is deliberately two-sided).
-            // Extrude toward the shaft axis rather than accidentally covering the ivory exterior.
-            float alignment=f.normal().x()*x+f.normal().z()*z;
-            if(Math.abs(alignment)<.001F)alignment=f.normal().y()*(y>CelestialNailMesh.HEIGHT*.5F?1:-1);
-            Point inward=f.normal().mul(alignment>=0?-.045:.045);
-            Point a=f.a().add(inward),b=f.b().add(inward),c=f.c().add(inward),d=f.d().add(inward);
-            int mat=f.emissive()?3:2;
-            faces.add(new Face(d,c,b,a,f.normal().mul(-1),mat,.56F).textured());
-            Point[] outer={f.a(),f.b(),f.c(),f.d()},inner={a,b,c,d};
-            for(int i=0;i<4;i++) {
-                int j=(i+1)%4;
-                Point n=outer[j].sub(outer[i]).cross(inner[i].sub(outer[i]));
-                if(n.x()*n.x()+n.y()*n.y()+n.z()*n.z()<1e-12)continue;
-                faces.add(new Face(outer[i],outer[j],inner[j],inner[i],n.unit(),mat,.68F).textured());
+    private static List<Piece> bake() {
+        Random cuts=new Random(0xC4A57L);
+        List<Piece> pieces=new ArrayList<>();
+        List<Face> remaining=CelestialNailMesh.BODY;
+        // Saw through the entire solid, then break each course on two oblique planes.
+        // Retaining the previous caps in the mesh makes the new cuts meet the old ones.
+        for(int i=0;i<16;i++) {
+            List<Face> course=remaining;
+            if(i<15) {
+                float height=(i+1)*.466F+(cuts.nextFloat()-.5F)*.115F;
+                Point normal=new Point(slope(cuts),1,slope(cuts)).unit();
+                Cut slice=cut(remaining,normal,height*normal.y());
+                course=slice.low;
+                remaining=slice.high;
+            }
+            double angle=cuts.nextDouble()*Math.PI;
+            Cut halves=split(course,angle,cuts);
+            for(var half:List.of(halves.low,halves.high)) {
+                Cut quarters=split(half,angle+Math.PI/2+2.2*slope(cuts),cuts);
+                pieces.add(piece(quarters.low,cuts));
+                pieces.add(piece(quarters.high,cuts));
             }
         }
-        List<Piece> pieces=new ArrayList<>();
-        groups.forEach((key,faces)->{
-            float x=0,y=0,z=0;
-            for(Face f:faces){x+=f.a().x();y+=f.a().y();z+=f.a().z();}
-            double noise=Math.sin(key*78.233+3.17)*43758.5453;
-            pieces.add(new Piece(List.copyOf(faces),new Point(x/faces.size(),y/faces.size(),z/faces.size()),(float)(noise-Math.floor(noise)),false));
-        });
-        if(source==CelestialNailMesh.BODY) {
-            // A staggered spray of bevelled stone chips and luminous core splinters.
-            Random rng=new Random(0xDA57L);
-            for(int i=0;i<144;i++) {
-                float y=(i+rng.nextFloat())/144*HEIGHT;
-                double angle=i*2.399963;
-                float radius=.32F*Math.min(1,y);
-                Point p=new Point(radius*(float)Math.cos(angle),y,radius*(float)Math.sin(angle));
-                float size=.034F+.145F*rng.nextFloat()*(i%4==0?1:.41F);
-                int mat=i%7==0?3:i%3==0?0:2;
-                List<Face> chip=new ArrayList<>();
-                for(var f:ImpactRubble.chunk(rng,size)) {
-                    chip.add(new Face(f.a().add(p),f.b().add(p),f.c().add(p),f.d().add(p),
-                            f.normal(),mat,f.material()==0?1:.76F).textured());
-                }
-                pieces.add(new Piece(List.copyOf(chip),p,rng.nextFloat(),true));
+        // A staggered spray of bevelled stone chips and luminous core splinters.
+        Random rng=new Random(0xDA57L);
+        for(int i=0;i<144;i++) {
+            float y=(i+rng.nextFloat())/144*HEIGHT;
+            double angle=i*2.399963;
+            float radius=.32F*Math.min(1,y);
+            Point p=new Point(radius*(float)Math.cos(angle),y,radius*(float)Math.sin(angle));
+            float size=.034F+.145F*rng.nextFloat()*(i%4==0?1:.41F);
+            int mat=i%7==0?3:i%3==0?0:2;
+            List<Face> chip=new ArrayList<>();
+            for(var f:ImpactRubble.chunk(rng,size)) {
+                chip.add(new Face(f.a().add(p),f.b().add(p),f.c().add(p),f.d().add(p),
+                        f.normal(),mat,f.material()==0?1:.76F).textured());
             }
+            pieces.add(new Piece(List.copyOf(chip),p,rng.nextFloat(),true));
         }
         return List.copyOf(pieces);
     }
-    private static List<Face> split(Face face) {
-        float low=Math.min(Math.min(face.a().y(),face.b().y()),Math.min(face.c().y(),face.d().y()));
-        float high=Math.max(Math.max(face.a().y(),face.b().y()),Math.max(face.c().y(),face.d().y()));
-        if(high-low<.48F)return List.of(face);
-        List<Face> result=new ArrayList<>();
-        for(int band=(int)Math.floor(low/.48F);band<=(int)Math.floor(high/.48F);band++) {
-            List<Point> polygon=clip(List.of(face.a(),face.b(),face.c(),face.d()),band*.48F,true);
-            polygon=clip(polygon,(band+1)*.48F,false);
-            for(int i=1;i+1<polygon.size();i++) {
-                Point a=polygon.get(0),b=polygon.get(i),c=polygon.get(i+1);
-                Point cross=b.sub(a).cross(c.sub(a));
-                if(cross.x()*cross.x()+cross.y()*cross.y()+cross.z()*cross.z()>1e-12)
-                    result.add(new Face(a,b,c,c,face.normal(),face.material(),face.shade(),face.mapping()));
-            }
-        }
-        return result;
+
+    private static float slope(Random rng) { return (rng.nextFloat()-.5F)*.42F; }
+
+    private static Cut split(List<Face> faces,double angle,Random rng) {
+        var mid=centroid(faces);
+        Point n=new Point((float)Math.cos(angle),1.8F*slope(rng),(float)Math.sin(angle)).unit();
+        return cut(faces,n,mid.y()*n.y()+slope(rng)*.42F);
     }
-    private static List<Point> clip(List<Point> polygon,float height,boolean above) {
-        List<Point> result=new ArrayList<>();if(polygon.isEmpty())return result;
-        Point last=polygon.get(polygon.size()-1);boolean previous=above?last.y()>=height:last.y()<=height;
-        for(Point current:polygon) {
-            boolean inside=above?current.y()>=height:current.y()<=height;
-            if(inside!=previous) {
-                float t=(height-last.y())/(current.y()-last.y());
-                result.add(new Point(last.x()+(current.x()-last.x())*t,height,last.z()+(current.z()-last.z())*t));
-            }
-            if(inside)result.add(current);last=current;previous=inside;
-        }
-        return result;
+
+    private static Point centroid(List<Face> faces) {
+        double x=0,y=0,z=0;
+        for(var f:faces) {x+=f.a().x();y+=f.a().y();z+=f.a().z();}
+        return new Point((float)(x/faces.size()),(float)(y/faces.size()),(float)(z/faces.size()));
     }
+
+    private static Piece piece(List<Face> faces,Random rng) {
+        if(faces.isEmpty()) throw new IllegalStateException("Empty fracture");
+        return new Piece(List.copyOf(faces),centroid(faces),rng.nextFloat(),false);
+    }
+
+    private record Cut(List<Face> low,List<Face> high) {}
+
+    private static Cut cut(List<Face> source,Point normal,double offset) {
+        List<Face> low=new ArrayList<>(),high=new ArrayList<>();
+        List<Point> rim=new ArrayList<>();
+        for(Face f:source) {
+            Point[] v={f.a(),f.b(),f.c(),f.d()};
+            int inside=0;
+            for(Point p:v) if(normal.dot(p)<=offset)inside++;
+            if(inside==4){low.add(f);continue;}
+            if(inside==0){high.add(f);continue;}
+            List<Point> a=new ArrayList<>(5),b=new ArrayList<>(5);
+            Point last=f.d();
+            double before=normal.dot(last)-offset;
+            for(Point p:v) {
+                double after=normal.dot(p)-offset;
+                if((before<=0)!=(after<=0)) {
+                    double t=before/(before-after);
+                    Point q=last.add(p.sub(last).mul(t));
+                    rim.add(q);a.add(q);b.add(q);
+                }
+                (after<=0?a:b).add(p);
+                last=p;before=after;
+            }
+            clipped(low,a,f);
+            clipped(high,b,f);
+        }
+        cap(low,high,rim,normal);
+        return new Cut(low,high);
+    }
+
+    private static void clipped(List<Face> out,List<Point> polygon,Face original) {
+        Point a=polygon.get(0);
+        for(int i=1;i+1<polygon.size();i++) {
+            Point b=polygon.get(i),c=polygon.get(i+1);
+            Point cross=b.sub(a).cross(c.sub(a));
+            if(cross.dot(cross)>1e-13)
+                out.add(new Face(a,b,c,c,original.normal(),original.material(),original.shade(),original.mapping()));
+        }
+    }
+
+    // Project the slice onto its own plane. The convex envelope bridges recessed
+    // ornaments without generating a separate set of walls for every tiny inlay.
+    private static void cap(List<Face> low,List<Face> high,List<Point> rim,Point n) {
+        Point u=(Math.abs(n.y())<.9?new Point(0,1,0):new Point(1,0,0)).cross(n).unit();
+        Point v=n.cross(u);
+        rim.sort(Comparator.comparingDouble(u::dot).thenComparingDouble(v::dot));
+        List<Point> hull=new ArrayList<>();
+        for(int pass=0;pass<2;pass++) {
+            int start=hull.size();
+            for(Point q:rim) {
+                while(hull.size()>=start+2) {
+                    Point a=hull.get(hull.size()-2),b=hull.get(hull.size()-1);
+                    if(b.sub(a).cross(q.sub(a)).dot(n)>1e-7)break;
+                    hull.remove(hull.size()-1);
+                }
+                hull.add(q);
+            }
+            hull.remove(hull.size()-1);
+            Collections.reverse(rim);
+        }
+        Point center=new Point(0,0,0);
+        for(Point p:hull) center=center.add(p);
+        center=center.mul(1./hull.size());
+        // Both halves share a jagged break. The raised interior on one side
+        // fits the opposite recess, while the outer vertices stay on the seam.
+        boolean crystal=center.y()<.9;
+        Point ridge=center.add(n.mul(.043*Math.sin(center.y()*48+n.x()*7)));
+        Point[] inner=new Point[hull.size()];
+        for(int i=0;i<hull.size();i++) {
+            double grain=Math.sin(i*45.17+center.y()*18);
+            inner[i]=center.add(hull.get(i).sub(center).mul(.78+.16*grain)).add(n.mul(.018*grain));
+        }
+        for(int i=0;i<hull.size();i++) {
+            int j=(i+1)%hull.size();
+            Point a=hull.get(i),b=hull.get(j),c=inner[i],d=inner[j];
+            int edge=crystal?4:(i%4==1?0:2);
+            facet(low,high,a,b,d,edge,.84F);
+            facet(low,high,a,d,c,edge,.74F);
+            facet(low,high,c,d,ridge,crystal?3:2,.95F);
+        }
+    }
+
+    private static void facet(List<Face> low,List<Face> high,Point a,Point b,Point c,int material,float shade) {
+        Point cross=b.sub(a).cross(c.sub(a));
+        if(cross.dot(cross)<1e-14)return;
+        Point n=cross.unit();
+        low.add(new Face(a,b,c,c,n,material,shade).textured());
+        high.add(new Face(b,a,c,c,n.mul(-1),material,shade).textured());
+    }
+
+    private static List<Piece> orbitingShards() {
+        Random rng=new Random(124);
+        return ORBITERS.stream().map(mesh->piece(mesh,rng)).toList();
+    }
+
     public static Motion motion(Piece piece,float age) {
         Point p=piece.pivot();float seed=piece.seed();
         float release=6+p.y()/CelestialNailMesh.HEIGHT*9+seed*4;
@@ -115,15 +186,16 @@ public final class CelestialNailFracture {
         float fall=Math.max(0,age-release);
         // Impulse decays with air drag. The dense shell drops through the slower dust.
         float spin=piece.chip()?4.5F:1;
-        float yaw=(strain*.01F+fall*.092F*spin)*(seed-.5F);
-        float roll=(strain*.006F+fall*(.023F+seed*.046F)*spin)*(seed>.5F?1:-1);
+        double bearing=seed*51.8;
+        Point axis=new Point((float)Math.cos(bearing),seed-.5F,(float)Math.sin(bearing)).unit();
+        double turn=strain*.009+fall*(.036+.064*seed)*spin;
         float length=(float)Math.hypot(p.x(),p.z());
         float drift=1-(float)Math.exp(-fall*.068F);
-        float burst=separation+drift*(piece.chip()?1.35F+2.8F*seed:.28F+seed*1.12F);
+        float burst=separation+drift*(piece.chip()?1.35F+2.8F*seed:.48F+seed*1.26F);
         float lift=piece.chip()?.025F+.095F*seed:.014F*seed;
         float alpha=1-CelestialNailVisuals.smooth((fall-17-5*seed)/13);
         if(piece.chip()) alpha*=CelestialNailVisuals.smooth(fall/1.5F);
-        return new Motion(p,(float)Math.cos(yaw),(float)Math.sin(yaw),(float)Math.cos(roll),(float)Math.sin(roll),
+        return new Motion(p,axis,(float)Math.cos(turn),(float)Math.sin(turn),
                 length<.001F?0:p.x()/length*burst,fall*(lift-.009F*fall),length<.001F?0:p.z()/length*burst,alpha);
     }
 }

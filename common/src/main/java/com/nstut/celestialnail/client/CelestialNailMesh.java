@@ -98,6 +98,7 @@ public final class CelestialNailMesh {
 
     private static final int IVORY = 0, GOLD = 1, STONE = 2, BLUE = 3, CYAN = 4;
     public static final List<Face> BODY;
+    static final List<List<Face>> ORBITERS;
     public static final List<Face> SHARDS;
     public static final List<Face> PORTAL_CORE, PORTAL_RIM, PORTAL_HALO, PORTAL_SPARKS, PORTAL_BEAM;
     public static final List<Face> CONSTELLATIONS, PLUNGE, IMPACT_RAYS, SHOCK_SURFACE, IMPACT_COLUMN;
@@ -121,13 +122,16 @@ public final class CelestialNailMesh {
         HEIGHT = (float) BODY.stream().flatMap(f -> java.util.stream.Stream.of(f.a(),f.b(),f.c(),f.d()))
                 .mapToDouble(Point::y).max().orElseThrow();
         model.faces.clear();
+        List<List<Face>> orbiters=new ArrayList<>();
         for (int i = 0; i < 15; i++) {
             double a = i * 2.399963;
             double r = .61 + (i % 3) * .12;
             model.floatingShard(p(Math.cos(a)*r, .28 + (i%5)*.30, Math.sin(a)*r),.044+(i%3)*.013,a);
+            orbiters.add(texturedMesh(model.faces));
+            model.faces.clear();
         }
-        SHARDS = texturedMesh(model.faces);
-        model.faces.clear();
+        ORBITERS=List.copyOf(orbiters);
+        SHARDS=ORBITERS.stream().flatMap(List::stream).toList();
         model.sun();
         PORTAL_CORE=List.copyOf(model.faces);
         model.faces.clear();

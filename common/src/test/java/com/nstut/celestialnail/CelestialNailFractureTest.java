@@ -22,6 +22,28 @@ class CelestialNailFractureTest {
         assertTrue(count>CelestialNailMesh.BODY.size(),"Fractures require interior surfaces");
         assertTrue(count<35000,"Temporary geometry must remain bounded");
     }
+    @Test void mainPiecesStayThickWhenViewedEdgeOn() {
+        int count=0;
+        for(var piece:CelestialNailFracture.BODY) {
+            if(piece.chip())continue;
+            count++;
+            // Sample widths on the sphere, including directions oblique to the shaft.
+            for(int i=0;i<96;i++) {
+                double y=1-(i+.5)/48, r=Math.sqrt(1-y*y);
+                double x=r*Math.cos(i*2.399963),z=r*Math.sin(i*2.399963);
+                double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+                for(var f:piece.faces()) {
+                    var p=f.a();
+                    double t=p.x()*x+p.y()*y+p.z()*z;
+                    min=Math.min(min,t);max=Math.max(max,t);
+                }
+                assertTrue(max-min>.12,"Thin section "+count+" width "+(max-min));
+            }
+        }
+        assertEquals(64,count);
+        assertEquals(15,CelestialNailFracture.SHARDS.size(),"Orbiting cubes must stay together");
+    }
+
     @Test void secondaryChipsReleaseAcrossTheHeightAndClearTheShell() {
         int airborne=0;
         for(var piece:CelestialNailFracture.BODY) {
