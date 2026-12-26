@@ -34,6 +34,23 @@ class NailEffectsTest {
         for (int i=0; i<500; i++) layers(i,i-240,i-284,2);
     }
 
+    @Test void emblemStaysWithinClearSkyAndHoldsThroughCharge() {
+        for(int tick=20;tick<=264;tick++) {
+            int[] layers={0};
+            NailEffects.emit(tick,tick-240,-1,-1,72,108,0,2,(mesh,y,w,h,yaw,alpha)->{
+                if(!NailEffects.sigil(mesh)) return;
+                assertEquals(108,y);
+                assertEquals(mesh==PORTAL_SPARKS?.86F:1F,alpha,.001);
+                if(mesh==PORTAL_RIM) assertEquals(.31F*72,w,.001);
+                layers[0]++;
+            });
+            assertEquals(4,layers[0]);
+        }
+        for(var mesh:List.of(PORTAL_RIM,PORTAL_HALO,PORTAL_SPARKS))
+            for(var face:mesh) for(var v:List.of(face.a(),face.b(),face.c(),face.d()))
+                assertTrue(Math.hypot(v.x(),v.z())*.31 < .335);
+    }
+
     @Test void contactRespectsFlashSettingsAndFades() {
         var full = layers(292,52,8,ImpactSequence.FULL);
         var reduced = layers(292,52,8,ImpactSequence.REDUCED);

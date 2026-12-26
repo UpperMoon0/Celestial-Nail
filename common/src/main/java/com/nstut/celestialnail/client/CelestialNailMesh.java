@@ -101,7 +101,7 @@ public final class CelestialNailMesh {
     public static final List<Face> SHARDS;
     public static final List<Face> PORTAL_CORE, PORTAL_RIM, PORTAL_HALO, PORTAL_SPARKS, PORTAL_BEAM;
     public static final List<Face> CONSTELLATIONS, PLUNGE, IMPACT_RAYS, SHOCK_SURFACE, IMPACT_COLUMN;
-    public static final int PEARL=10, AMBER=11, BRONZE=12, FIRE=13;
+    public static final int PEARL=10, AMBER=11, BRONZE=12, FIRE=13, AUREOLE=14;
     public static final float HEIGHT;
     private final List<Face> faces = new ArrayList<>();
     private static final double STEP = Math.PI / 4;
@@ -131,19 +131,17 @@ public final class CelestialNailMesh {
         model.sun();
         PORTAL_CORE=List.copyOf(model.faces);
         model.faces.clear();
-        model.orbit(1,0,0,.012,PEARL);
-        model.orbit(.975,0,0,.004,AMBER);
-        model.orbit(.86,.72,.14,.013,PEARL);
+        model.sigil();
         PORTAL_RIM=List.copyOf(model.faces);
         model.faces.clear();
-        model.orbit(1.07,0,0,.003,AMBER);
+        model.sigilCircle(p(0,0,0),1.,0,.018);
         PORTAL_HALO=List.copyOf(model.faces);
         model.faces.clear();
-        model.orbit(.92,-.84,.46,.010,PEARL);
-        model.orbit(.66,.46,1.2,.008,AMBER);
-        for(int i=0;i<18;i++) {
-            double angle=i*2.399963, r=.58+(i%7)*.09;
-            model.glint(radial(angle,r,.18*Math.sin(angle)),.02+(i%4)*.01);
+        for(int i=0;i<32;i++) {
+            double a=i*2.399963, radius=.91+.068*Math.cos(7*a);
+            Point c=radial(a,radius,0);
+            Point x=p(.003+(i%3)*.002,0,0), z=p(0,0,.009+(i%5)*.002);
+            model.face(c.add(x),c.add(z),c.sub(x),c.sub(z),PEARL);
         }
         PORTAL_SPARKS=List.copyOf(model.faces);
         model.faces.clear();
@@ -522,16 +520,27 @@ public final class CelestialNailMesh {
         }
     }
 
-    private static Point inclined(double theta,double r,double tilt,double yaw) {
-        double z=r*Math.cos(theta);
-        return panel(yaw,r*Math.sin(theta),z*Math.sin(tilt),z*Math.cos(tilt));
+    // The three circles touch the enclosing rim at 120-degree intervals.
+    // Each arc brightens at its tangent and thins towards the center.
+    private void sigil() {
+        for(int i=0;i<3;i++) {
+            double a=i*Math.PI*2/3;
+            sigilCircle(radial(a,.292,0),.708,a,.013);
+        }
     }
 
-    private void orbit(double radius,double tilt,double yaw,double width,int material) {
-        for (int i=0;i<80;i++) {
-            double a=i*Math.PI/40, b=(i+1)*Math.PI/40;
-            // A square cross-section keeps a luminous edge when viewed along the plane.
-            beam(inclined(a,radius,tilt,yaw),inclined(b,radius,tilt,yaw),width,material,false,false);
+    private void sigilCircle(Point center,double radius,double angle,double width) {
+        sigilStroke(center,radius,angle,width*3.8,AUREOLE);
+        sigilStroke(center,radius,angle,width*2.,AUREOLE);
+        sigilStroke(center,radius,angle,width,PEARL);
+    }
+
+    private void sigilStroke(Point center,double radius,double angle,double width,int material) {
+        for(int i=0;i<128;i++) {
+            double a=i*Math.PI/64, b=(i+1)*Math.PI/64;
+            double u=width*(.67+.33*Math.cos(a)),v=width*(.67+.33*Math.cos(b));
+            face(center.add(radial(a+angle,radius-u,0)),center.add(radial(b+angle,radius-v,0)),
+                    center.add(radial(b+angle,radius+v,0)),center.add(radial(a+angle,radius+u,0)),material);
         }
     }
 

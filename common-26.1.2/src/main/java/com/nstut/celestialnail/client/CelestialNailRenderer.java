@@ -77,6 +77,10 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
                 CinematicSettings.impactMode,(mesh,y,width,length,yaw,alpha)->{
                     pose.pushPose();
                     pose.translate(0,y,0);
+                    if(NailEffects.sigil(mesh)) {
+                        pose.mulPose(camera.orientation);
+                        pose.mulPose(Axis.XP.rotationDegrees(90));
+                    }
                     pose.scale(width,length,width);
                     pose.mulPose(Axis.YP.rotationDegrees(yaw));
                     nodes.submitCustomGeometry(pose,CelestialNailSkyRender.EFFECT,(transform,out) ->

@@ -71,6 +71,10 @@ float stormMass(vec3 p) {
 // Front-to-back integration. Stop at opaque terrain or when the vapor blocks the light.
 vec3 stormLight(vec3 sky,vec3 origin,vec3 ray,float limit) {
     vec3 o=(origin-Storm.xyz)/Storm.w;
+    // Any ray intersecting the camera-facing sigil passes within its radius
+    // of the anchor, even at grazing angles. Feather only outside the rim.
+    float separation=length(cross(o,ray));
+    float bank=smoothstep(.335,.57,separation);
     vec3 extent=vec3(2.56,.73,2.56);
     vec3 inv=1./(sign(ray+vec3(.0000001))*max(abs(ray),vec3(.00001)));
     vec3 a=(-extent-o)*inv,b=(extent-o)*inv;
@@ -98,7 +102,13 @@ vec3 stormLight(vec3 sky,vec3 origin,vec3 ray,float limit) {
         trans*=1.-opacity;
         if(trans<.012) break;
     }
-    return sky*trans+sum;
+    vec3 cloud=mix(sky,sky*trans+sum,bank);
+    float front=-dot(o,ray);
+    float visible=smoothstep(-.1,.1,front)*smoothstep(-.16,.06,limit/Storm.w-front);
+    float energy=smoothstep(0.,20.,Weather.x)*Weather.z*visible;
+    float aura=.25*exp(-separation*3.7)+.56*exp(-separation*19.);
+    return cloud+vec3(1.,.69,.26)*energy*aura;
+
 }
 
 // Soft ellipsoids of scattered light, truncated at the first opaque surface.

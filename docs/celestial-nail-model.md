@@ -18,7 +18,7 @@ The preview rasterizes the exported mesh, UVs and atlas under neutral lighting. 
 
 ![Portal sequence](celestial-portal-sequence.png)
 
-The [storm and impact sequence](nail-effects.md) opens with inclined gold rings inside a swirling bank of dark vapor. Its opening, seven-second emergence and closing animation use the synchronized world clock. The anchor is 1.5 nail heights above the command tip, leaving 36 blocks of clearance over a default 72-block nail once it settles. The ten-second opening sound fades out over its last two seconds. The nail mesh is clipped against the aperture during emergence. On launch the portal collapses before descent; its position does not follow the falling entity.
+The [storm and impact sequence](nail-effects.md) opens with three overlapping gold loops inside a luminous rim inside a swirling bank of dark vapor. Its opening, seven-second emergence and closing animation use the synchronized world clock. The anchor is 1.5 nail heights above the command tip, leaving 36 blocks of clearance over a default 72-block nail once it settles. The ten-second opening sound fades out over its last two seconds. The nail mesh is clipped against the aperture during emergence. On launch the portal collapses before descent; its position does not follow the falling entity.
 
 ## Verification
 

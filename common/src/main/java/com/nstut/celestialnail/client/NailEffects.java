@@ -18,6 +18,10 @@ public final class NailEffects {
         void draw(List<Face> mesh, float y, float width, float height, float yaw, float alpha);
     }
 
+    public static boolean sigil(List<Face> mesh) {
+        return mesh==PORTAL_CORE || mesh==PORTAL_HALO || mesh==PORTAL_RIM || mesh==PORTAL_SPARKS;
+    }
+
     public static float yaw(float age,float launch,float impact,float crumble) {
         float elapsed=Math.max(0,age-Math.max(0,crumble));
         if(launch<0) return elapsed*.12F;
@@ -30,15 +34,16 @@ public final class NailEffects {
         float charge=CataclysmTimeline.charge(launch);
         float open=CelestialNailVisuals.opening(age,launch)*(crumble<0?1:1-smooth(crumble/15));
         if(open>.001F && impact<0) {
-            float size=height*.33F*open;
+            // Hold the emblem steady during charge, then contract as the tip releases.
+            float size=height*.31F*smooth(age/20)*(1-smooth((launch-24)/6));
+            float light=smooth(age/10)*(1-smooth((launch-26)/4))*(crumble<0?1:1-smooth(crumble/15));
             float flare=1-smooth((age-5)/18);
-            float spin=age*.38F+charge*80;
-            float core=size*(.54F+.34F*flare+.68F*charge+.06F*(float)Math.cos(age*.075));
-            out.draw(PORTAL_HALO,portalY,size,size,spin,open*.5F);
-            out.draw(PORTAL_CORE,portalY,core,core,0,open);
-            out.draw(PORTAL_RIM,portalY,size,size,spin,open);
-            out.draw(PORTAL_SPARKS,portalY,size,size,-spin*1.32F,open);
-            out.draw(PORTAL_BEAM,portalY,core,size,spin,open*(.34F+.5F*charge+.16F*flare));
+            float spin=15+age*.12F+charge*30;
+            float core=size*(.17F+.25F*flare+.40F*charge+.024F*(float)Math.cos(age*.075));
+            out.draw(PORTAL_HALO,portalY,size,size,spin,light);
+            out.draw(PORTAL_CORE,portalY,core,core,0,light);
+            out.draw(PORTAL_RIM,portalY,size,size,spin,light);
+            out.draw(PORTAL_SPARKS,portalY,size,size,-spin*1.32F,light*.86F);
         }
         if(crumble>=0) return;
         if(impact<0) {

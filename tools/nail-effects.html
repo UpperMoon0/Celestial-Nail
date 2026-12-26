@@ -47,12 +47,17 @@ function program(vert,frag){
 }
 const model=program(`
 layout(location=0) in vec3 p; layout(location=1) in vec2 uv; layout(location=2) in vec4 color;
-uniform vec4 pose,cam;uniform float pitch;out vec4 rgba;out vec2 coords;out float world;
+uniform vec4 settings,pose,cam;uniform float pitch;out vec4 rgba;out vec2 coords;out float world;
 void main(){
  vec3 q=p*pose.yzy;world=q.y+pose.x;
  float a=pose.w-cam.x;float x=cos(a)*q.x+sin(a)*q.z,z=cos(a)*q.z-sin(a)*q.x;
  float y=world-cam.y;
  gl_Position=vec4(x/cam.w,(y*cos(pitch)-z*sin(pitch))/cam.z,-(z*cos(pitch)+y*sin(pitch))/1400.,1.);
+ if(settings.y>=2. && settings.y<=5.) {
+   vec2 ring=mat2(cos(pose.w),sin(pose.w),-sin(pose.w),cos(pose.w))*vec2(q.x,-q.z);
+   gl_Position=vec4(ring.x/cam.w,((pose.x-cam.y)*cos(pitch)+ring.y)/cam.z,
+                    -((pose.x-cam.y)*sin(pitch)+q.y)/1400.,1.);
+ }
  coords=uv;rgba=color;
 }`,`
 uniform sampler2D atlas;uniform vec4 settings;in float world;in vec2 coords;in vec4 rgba;out vec4 result;
@@ -204,7 +209,7 @@ function draw(ms){
  const py=y=>(y-center)*Math.cos(pitch)/scale;
  const skyLight=layers.find(l=>l[0]===2);
  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.useProgram(skyPass);gl.bindVertexArray(null);
- gl.uniform4f(gl.getUniformLocation(skyPass,'lights'),py(sky),skyLight?skyLight[2]/15:0,py(Math.max(tip,0)),age>=hit?Math.exp(-(age-hit)/15):0);
+ gl.uniform4f(gl.getUniformLocation(skyPass,'lights'),py(sky),skyLight?skyLight[2]/7:0,py(Math.max(tip,0)),age>=hit?Math.exp(-(age-hit)/15):0);
  gl.uniform4f(gl.getUniformLocation(skyPass,'layoutInfo'),a,py(0),Math.abs(Math.sin(pitch)),scale);
  gl.uniform1f(gl.getUniformLocation(skyPass,'ticks'),age);
  gl.drawArrays(gl.TRIANGLES,0,3);

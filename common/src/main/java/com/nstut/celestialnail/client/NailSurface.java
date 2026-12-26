@@ -37,6 +37,8 @@ public final class NailSurface {
             green=.71F;blue=.26F;
         } else if(material==CelestialNailMesh.BRONZE) {
             red=.36F;green=.25F;blue=.16F;
+        } else if(material==CelestialNailMesh.AUREOLE) {
+            green=.74F;blue=.34F;alpha*=.13F;
         } else if(material==CelestialNailMesh.FIRE) {
             float hot=(float)Math.exp(-point.y()*6);
             green=.52F+.47F*hot;blue=.12F+.82F*hot;
