@@ -18,7 +18,7 @@ public final class ProceduralCinematicPass {
     }
     public record Frame(float flash, float dust, float age, float radius, float height,
                         float x, float y, float z, float atmosphere, int samples,
-                        float pulseAge, int impactMode, float impactX, float impactY, float impactZ, Heat heat, Storm storm) {
+                        float pulseAge, int impactMode, float impactX, float impactY, float impactZ, Heat heat, Storm storm, boolean crumbling) {
         public boolean active() { return storm.amount > .001F || heat.strength > .001F || flash > .001F || dust > .001F || atmosphere > .001F; }
     }
     private static int vapor, program, vao, sourceFbo, outputFbo, color, depth, width, height;
@@ -110,6 +110,7 @@ public final class ProceduralCinematicPass {
                 glUniform2f(uniform("Heat"),heat.age,heat.strength);
             } else glUniform2f(uniform("Heat"),0,0);
             glUniform1i(uniform("Samples"), frame.samples);
+            glUniform1i(uniform("Crumbling"),frame.crumbling?1:0);
             var shape=com.nstut.celestialnail.CinematicDustShape.at(frame.age,frame.radius,frame.height);
             glUniform4f(uniform("DustFront"),shape.front(),shape.width(),shape.curtainHeight(),shape.drop());
             glUniform4f(uniform("DustPlume"),shape.plumeRadius(),shape.rise(),shape.span(),shape.top());

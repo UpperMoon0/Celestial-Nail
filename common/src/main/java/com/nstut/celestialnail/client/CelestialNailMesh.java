@@ -484,6 +484,9 @@ public final class CelestialNailMesh {
         double[] top = {7.36,7.46,7.51,7.54,7.56,7.58,7.62};
         double[] base = {6.81,6.79,6.91,7.18,7.35,7.46,7.56};
         double[] width = {.29,.31,.275,.242,.195,.123,.042};
+        // The chipped rim dips below the crest. Close the exposed root facing the crystal.
+        face(p(x[0],base[0],-width[0]),p(x[0],base[0],width[0]),
+                p(x[0],top[0],width[0]),p(x[0],top[0],-width[0]),IVORY);
         for (int i=1; i<x.length; i++) {
             int j=i-1;
             for (int s : new int[]{-1,1}) {

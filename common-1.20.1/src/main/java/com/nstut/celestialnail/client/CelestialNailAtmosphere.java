@@ -186,7 +186,7 @@ public final class CelestialNailAtmosphere {
     public static ProceduralCinematicPass.Frame cinematic(float partial, Vec3 camera, Vec3 forward) {
         Minecraft mc=Minecraft.getInstance();
         if(mc.level==null || mc.player==null || world!=mc.level)
-            return new ProceduralCinematicPass.Frame(0,0,-1,0,0,0,0,0,0,0,-1,0,0,0,0,ProceduralCinematicPass.Heat.NONE,ProceduralCinematicPass.Storm.NONE);
+            return new ProceduralCinematicPass.Frame(0,0,-1,0,0,0,0,0,0,0,-1,0,0,0,0,ProceduralCinematicPass.Heat.NONE,ProceduralCinematicPass.Storm.NONE,false);
         var storm=ProceduralCinematicPass.Storm.NONE;
         var heat=ProceduralCinematicPass.Heat.NONE;
         float flashStrength=0, atmosphere=0, best=0, pulseAge=-1;
@@ -197,11 +197,19 @@ public final class CelestialNailAtmosphere {
         float accessibility=mc.options.screenEffectScale().get().floatValue();
         for(Echo e:ECHOES.values()) {
             CelestialNailEntity n=e.nail;
-            if(n.isRemoved() || n.isCrumbling()) continue;
+            if(n.isRemoved()) continue;
             float age=n.impactAge(partial);
             float visible=CataclysmTimeline.horizontalFade(Math.hypot(e.center.x-camera.x,e.center.z-camera.z),range);
             float launch=n.launchAge(partial);
             float summoned=n.summonAge(partial);
+            if(n.isCrumbling()) {
+                float t=n.crumbleAge(partial);
+                float dust=CinematicSettings.dustSamples==0?0:visible*CelestialNailVisuals.smooth((t-3)/7)
+                        *(1-CelestialNailVisuals.smooth((t-34)/20));
+                float score=dust/(1+(float)camera.distanceTo(n.position())/256);
+                if(score>best) {best=score;selected=e;selectedAge=t;selectedDust=dust;}
+                continue;
+            }
             float amount=visible*CelestialNailVisuals.smooth(summoned/34)*(1-CelestialNailVisuals.smooth(age/40));
             if(amount>storm.amount()) {
                 storm=new ProceduralCinematicPass.Storm((float)(n.getX()-camera.x),(float)(n.portalY()-camera.y),
@@ -232,12 +240,20 @@ public final class CelestialNailAtmosphere {
             // A fixed-cost local veil; overlapping events use the strongest volume, never stack pulses.
             if(score>best) {best=score;selected=e;selectedAge=age;selectedDust=dust;}
         }
-        if(selected==null) return new ProceduralCinematicPass.Frame(flashStrength,0,-1,0,0,0,0,0,atmosphere,0,pulseAge,CinematicSettings.impactMode,(float)impactCenter.x,(float)impactCenter.y,(float)impactCenter.z,heat,storm);
+        if(selected==null) return new ProceduralCinematicPass.Frame(flashStrength,0,-1,0,0,0,0,0,atmosphere,0,pulseAge,CinematicSettings.impactMode,(float)impactCenter.x,(float)impactCenter.y,(float)impactCenter.z,heat,storm,false);
         Vec3 center=selected.center.subtract(camera);
+        var nail=selected.nail;
+        if(nail.isCrumbling()) {
+            float impact=nail.impactAge(partial);
+            center=impact>=0?nail.impactOrigin().add(0,-CataclysmTimeline.pierceDepth(nail.power(),nail.nailHeight(),
+                    Math.max(0,impact-selectedAge)),0):nail.getPosition(partial).add(0,
+                    CelestialNailVisuals.emergenceOffset((float)(nail.portalY()-nail.getY()),nail.summonAge(partial)-selectedAge),0);
+            center=center.subtract(camera);
+        }
         return new ProceduralCinematicPass.Frame(flashStrength,
                 selectedDust,selectedAge,
                 selected.nail.power(),selected.nail.nailHeight(),(float)center.x,(float)center.y,(float)center.z,
-                atmosphere,CinematicSettings.dustSamples,pulseAge,CinematicSettings.impactMode,(float)impactCenter.x,(float)impactCenter.y,(float)impactCenter.z,heat,storm);
+                atmosphere,CinematicSettings.dustSamples,pulseAge,CinematicSettings.impactMode,(float)impactCenter.x,(float)impactCenter.y,(float)impactCenter.z,heat,storm,nail.isCrumbling());
     }
     private static double random(double range) {return (RANDOM.nextDouble()*2-1)*range;}
     private static void particle(net.minecraft.core.particles.ParticleOptions type,double x,double y,double z,double vx,double vy,double vz) {

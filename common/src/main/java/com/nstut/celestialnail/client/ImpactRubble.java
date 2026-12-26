@@ -55,7 +55,7 @@ public final class ImpactRubble {
         return List.copyOf(pieces);
     }
 
-    private static List<Face> chunk(Random rng,float size) {
+    static List<Face> chunk(Random rng,float size) {
         float x=size*.5F, z=size*(.27F+.30F*rng.nextFloat()), h=size*(.17F+.30F*rng.nextFloat());
         float cut=.23F+.62F*rng.nextFloat();
         // Clockwise from above. Cut two opposing corners and inset the upper rim.

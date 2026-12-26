@@ -8,6 +8,7 @@ import com.nstut.celestialnail.client.NailSurface;
 import com.nstut.celestialnail.client.VaporNoise;
 import com.nstut.celestialnail.CinematicDustShape;
 import com.nstut.celestialnail.client.NailAudio;
+import com.nstut.celestialnail.client.CelestialNailFracture;
 import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
@@ -61,6 +62,28 @@ public final class ExportNailEffects {
         return Base64.getEncoder().encodeToString(Arrays.copyOf(data.array(),data.position()));
     }
 
+    // Show manual removal from hover separately, after the impact example.
+    private static final int DEMO=100, REMOVE=DEMO+20, END=REMOVE+100;
+    private static final List<CelestialNailFracture.Piece> pieces=java.util.stream.Stream.concat(
+            CelestialNailFracture.BODY.stream(),CelestialNailFracture.SHARDS.stream()).toList();
+
+    private static String fractureFrames() {
+        int n=3*CelestialNailVisuals.CRUMBLE_TICKS;
+        ByteBuffer data=ByteBuffer.allocate(n*pieces.size()*18*4).order(ByteOrder.LITTLE_ENDIAN);
+        for(int k=0;k<n;k++) {
+            for(int id=0;id<pieces.size();id++) {
+                var m=CelestialNailFracture.motion(pieces.get(id),k/3f);
+                if(m.alpha()<=0) continue;
+                data.putFloat(k).putFloat(id);
+                column(data,m.rotateNormal(new Point(1,0,0)),0);
+                column(data,m.rotateNormal(new Point(0,1,0)),0);
+                column(data,m.rotateNormal(new Point(0,0,1)),0);
+                column(data,m.apply(new Point(0,0,0)),m.alpha());
+            }
+        }
+        return Base64.getEncoder().encodeToString(Arrays.copyOf(data.array(),data.position()));
+    }
+
     private static String pose(List<Face> mesh,float y,float w,float h,float rotation,float alpha) {
         int id=0;
         while(meshes.get(id)!=mesh) id++;
@@ -68,7 +91,11 @@ public final class ExportNailEffects {
     }
 
     private static String frame(float age,float hit) {
-        float launch=age<LAUNCH?-1:age-LAUNCH, impact=age<hit?-1:age-hit;
+        boolean demo=age>=hit+DEMO;
+        float crumble=Math.max(-1,age-hit-REMOVE);
+        if(crumble>=CelestialNailVisuals.CRUMBLE_TICKS) return "[]";
+        float launch=demo||age<LAUNCH?-1:age-LAUNCH, impact=demo||age<hit?-1:age-hit;
+        if(demo) age=200+age-hit-DEMO;
         float step=Math.max(0,launch-CelestialNailVisuals.CLOSE_TICKS);
         int i=Math.min((int)step,descent.size()-1);
         float tip=descent.get(i)+(descent.get(Math.min(i+1,descent.size()-1))-descent.get(i))*(step-i);
@@ -78,11 +105,11 @@ public final class ExportNailEffects {
                     +(launch<0?(float)Math.sin(age*.045)*H*.0025f*emergence:0);
         List<String> draws=new ArrayList<>();
         if(age>=CelestialNailVisuals.OPEN_TICKS) {
-            float unit=H/HEIGHT, yaw=NailEffects.yaw(age,launch,impact,-1);
+            float unit=H/HEIGHT, yaw=NailEffects.yaw(age,launch,impact,crumble);
             draws.add(pose(BODY,y,unit,unit,yaw,1));
-            draws.add(pose(SHARDS,y,unit,unit,yaw+age*.8f,1));
+            draws.add(pose(SHARDS,y,unit,unit,yaw+(age-Math.max(0,crumble))*.8f,1));
         }
-        NailEffects.emit(age,launch,impact,-1,H,SKY-tip,-tip,ImpactSequence.FULL,
+        NailEffects.emit(age,launch,impact,crumble,H,SKY-tip,-tip,ImpactSequence.FULL,
                 (mesh,dy,w,h,angle,alpha)->draws.add(pose(mesh,tip+dy,w,h,angle,alpha)));
         return draws.toString();
     }
@@ -100,6 +127,7 @@ public final class ExportNailEffects {
             cues.tick(tick,tick-LAUNCH,tick-hit,24,tick<hit?.85F:.96F,
                     (event,gain)->tracks.add(new Sound(event.equals("aftershock")?"shockwave":event,gain,delay,"")));
         }
+        tracks.add(new Sound("crumble",.9F,(hit+REMOVE)*50,""));
         List<String> command=new ArrayList<>(List.of("ffmpeg","-v","error","-y"));
         StringBuilder filters=new StringBuilder(),inputs=new StringBuilder();
         for(int i=0;i<tracks.size();i++) {
@@ -108,7 +136,7 @@ public final class ExportNailEffects {
             filters.append("["+i+":a]volume="+t.gain+t.filter+",adelay="+t.delay+":all=1[a"+i+"];");
             inputs.append("[a"+i+"]");
         }
-        double end=(hit+100)/20.0;
+        double end=(hit+END)/20.0;
         filters.append(inputs).append("amix=inputs="+tracks.size()+":normalize=0,alimiter=limit=0.89:level=0:latency=1,afade=t=out:st="+(end-.82)+":d=0.82,atrim=end="+end);
         Path wav=html.resolveSibling(html.getFileName().toString()+".wav");
         command.addAll(List.of("-filter_complex",filters.toString(),"-ar","48000",wav.toString()));
@@ -130,13 +158,14 @@ public final class ExportNailEffects {
         StringJoiner geometry=new StringJoiner(",","[","]"), frames=new StringJoiner(",","[","]");
         for(var mesh:meshes) geometry.add("\""+vertices(mesh,false)+"\"");
         for(var piece:ImpactRubble.PIECES) geometry.add("\""+vertices(piece.faces(),true)+"\"");
-        for(int i=0;i<=3*(hit+100);i++) frames.add(frame(i/3f,hit));
+        for(var piece:pieces) geometry.add("\""+vertices(piece.faces(),false)+"\"");
+        for(int i=0;i<=3*(hit+END);i++) frames.add(frame(i/3f,hit));
         String atlas=Base64.getEncoder().encodeToString(Files.readAllBytes(Path.of(
                 "common/src/main/resources/assets/celestial_nail/textures/entity/celestial_nail.png")));
         String shader=Files.readString(Path.of("common/src/main/resources/assets/celestial_nail/shaders/cinematic/cinematic.fsh"))
                 .replace("#version 150","");
         StringJoiner pulses=new StringJoiner(",","[","]");
-        for(int i=0;i<=3*(hit+100);i++) {
+        for(int i=0;i<=3*(hit+END);i++) {
             float t=i/3f-hit;
             var dust=CinematicDustShape.at(t,32,H);
             pulses.add(Arrays.toString(new float[]{ImpactSequence.stage(t,ImpactSequence.FULL),
@@ -150,6 +179,10 @@ public final class ExportNailEffects {
                 .replace("__VAPOR__",Base64.getEncoder().encodeToString(VaporNoise.create()))
                 .replace("__POST__",shader).replace("__PULSES__",pulses.toString())
                 .replace("__RUBBLE__",rubbleFrames()).replace("__ROCK_START__",Integer.toString(meshes.size()))
+                .replace("__FRACTURES__",fractureFrames())
+                .replace("__FRAGMENT_START__",Integer.toString(meshes.size()+ImpactRubble.PIECES.size()))
+                .replace("__BODY_PARTS__",Integer.toString(CelestialNailFracture.BODY.size()))
+                .replace("__DEMO__",Integer.toString(DEMO)).replace("__REMOVE__",Integer.toString(REMOVE))
                 .replace("__GEOMETRY__",geometry.toString()).replace("__FRAMES__",frames.toString())
                 .replace("__HIT__",Float.toString(hit)).replace("__SKY__",Float.toString(SKY));
         Files.writeString(Path.of(args[0]),html);

@@ -9,6 +9,7 @@ uniform vec3 Center; // Impact origin relative to the camera, avoiding large-coo
 uniform vec4 Event; // age, crater radius, nail height, dust envelope
 uniform vec2 Grade; // impact pulse, lingering atmosphere
 uniform int Samples;
+uniform bool Crumbling;
 uniform vec4 Pulse; // presentation age, authored stage, projected impact focus
 uniform vec4 DustFront; // front radius, width, curtain height, gravity drop
 uniform vec4 DustPlume; // plume radius, rise, horizontal bounds, upper bound
@@ -163,6 +164,28 @@ float density(vec3 p) {
     float n=large.r*.50+medium.r*.31+fine*.19;
     return mass*(.05+.95*smoothstep(.32,.63,n));
 }
+// A rising fracture front leaves slow curls of stone powder behind the falling shell.
+// Work in Nail heights so both small and colossal instances keep the same optical depth.
+float powder(vec3 p) {
+    float t=Event.x;
+    vec3 q=p/Event.z;
+    q.y+=.00026*pow(max(0.,t-14.),2.);
+    float life=t-6.-9.*clamp(q.y,0.,1.);
+    if(life<0. || q.y<-.26 || q.y>1.25) return 0.;
+    float spread=1.-exp(-life*.083);
+    vec3 drift=q-vec3(.0014*life,.002*life,0.);
+    vec2 eddy=vapor(drift*1.7+t*.002);
+    drift.xz+=.145*(eddy-.48)*spread;
+    float radius=length(drift.xz);
+    float edge=.048+.185*spread;
+    float band=1.-smoothstep(.015,edge,abs(radius-.067*spread));
+    band*=smoothstep(-.22,.05,q.y)*(1.-smoothstep(1.,1.22,q.y));
+    if(band<.002) return 0.;
+    vec2 wisps=vapor(drift*4.4-eddy.r*.31);
+    float grain=vapor(drift*11.+wisps.g*.15).r;
+    return smoothstep(0.,4.,life)*smoothstep(.28,.84,band*.47+.7*eddy.r+.44*wisps.r+.23*grain-.37);
+}
+
 void main() {
     vec4 original=texture(Scene,uv);
     vec3 rgb=original.rgb;
@@ -208,10 +231,12 @@ void main() {
         float maxDistance=depth*2800.;
         if(ray.y<-.0001 && origin.y>0.) maxDistance=min(maxDistance,-origin.y/ray.y);
 #else
-        vec3 origin=vec3(0.);
-        vec3 end=unproject(min(depth,.99999));
-        vec3 ray=normalize(end);
-        float maxDistance=depth<.99999?length(end):4096.0;
+        // Bob translates the eye in the world projection. Recover its optical
+        // center independently of scene depth so foreground edges cannot steer sky rays.
+        vec4 eye=InverseViewProjection*vec4(0.,0.,1.,0.);
+        vec3 origin=eye.xyz/eye.w;
+        vec3 ray=normalize(unproject(.5)-origin);
+        float maxDistance=depth<.99999?length(unproject(depth)-origin):4096.0;
 #endif
         if(Weather.z>.001) {
             rgb=stormLight(rgb,origin,ray,maxDistance);
@@ -220,6 +245,10 @@ void main() {
         if(Event.w>.001 && Samples>0) {
         vec3 low=Center-origin+vec3(-DustPlume.z,-DustFront.w-DustFront.y,-DustPlume.z);
         vec3 high=Center-origin+vec3(DustPlume.z,DustPlume.w,DustPlume.z);
+        if(Crumbling) {
+            low=Center-origin+vec3(-.47,-.78,-.47)*Event.z;
+            high=Center-origin+vec3(.47,1.26,.47)*Event.z;
+        }
         vec3 safeRay=vec3(abs(ray.x)<.00001?.00001:ray.x,abs(ray.y)<.00001?.00001:ray.y,abs(ray.z)<.00001?.00001:ray.z);
         vec3 ta=(low/safeRay), tb=(high/safeRay);
         vec3 near=min(ta,tb), far=max(ta,tb);
@@ -231,10 +260,22 @@ void main() {
             vec3 radiance=vec3(0.);
             float heat=1.-smoothstep(6.,43.,Event.x);
             // World-stable jitter; no fresh per-frame random noise or temporal history.
-            float jitter=.22+.56*hash(vec3(floor(gl_FragCoord.xy),.39));
+            float jitter=.5+(Crumbling?.18:.56)*(hash(vec3(floor(gl_FragCoord.xy),.39))-.5);
             for(int i=0;i<24;i++) {
                 if(i>=Samples || opacity>.96 || stepSize<=0.0) break;
                 vec3 p=origin+ray*(start+(float(i)+jitter)*stepSize)-Center;
+                if(Crumbling) {
+                    float dust=powder(p);
+                    if(dust<.001) continue;
+                    float a=(1.-opacity)*(1.-exp(-dust*Event.w*stepSize*8./Event.z));
+                    float shade=exp(-2.2*powder(p+vec3(.04,.064,-.03)*Event.z));
+                    vec3 lit=mix(vec3(.068,.08,.115),vec3(.69,.65,.58),shade*.86);
+                    float front=abs(Event.x-9.-9.*p.y/Event.z);
+                    lit+=vec3(.075,.49,.88)*exp(-front*.22-6.*length(p.xz)/Event.z);
+                    radiance+=a*lit;
+                    opacity+=a;
+                    continue;
+                }
                 float mass=density(p);
                 if(mass<.001) continue;
                 float extinction=mass*Event.w*mix(.19,.017,smoothstep(12.,59.,Event.x));

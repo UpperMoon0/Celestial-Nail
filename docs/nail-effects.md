@@ -1,6 +1,6 @@
 # Storm and impact preview
 
-![Nine phases from the offline viewer](celestial-portal-sequence.png)
+![Ten phases from the offline viewer](celestial-portal-sequence.png)
 
 ## Run without Minecraft
 
@@ -14,7 +14,7 @@ java -cp "build/fx-view;common/build/classes/java/main" ExportNailEffects build/
 
 Open `build/Nail-effects.html` in a WebGL 2 browser. **Bright flashes** occur at contact. Uncheck Flashes to skip the contact grade. Reduced-motion preferences disable it initially. Press Space to pause, drag to orbit and use the wheel to zoom. Impact pauses at 14.20 s. Burst shows the incandescent front at 14.70 s. Rubble pauses at 15.30 s for inspection from different angles.
 
-The example places a 72-block Nail 96 blocks above a flat surface, triggers launch at 12 seconds and uses power 32. It shares the mesh, material atlas, animation poses, descent calculation, impact clock stages, vapor data and cinematic fragment shader with the mod. The studio camera uses orthographic rays and a flat grid. Select **Play with sound** to restart from the beginning with audio, or pause on a chapter before enabling sound to start there. The exporter writes WAV and MP3 files alongside the HTML and embeds the MP3 in the page. The stereo mix uses the same Ogg assets and one-shot clock as the game with a listener 24 blocks from contact. The fracture lands at 14.20 s, the boom at 14.70 s and the dust front at 14.80 s. The mix fades out at the end of the preview. Extended idle creaks, later aftershocks, manual removal, Minecraft volume settings, camera shake, world particles, destruction and shader packs are outside the demo. To recreate the sheet, install Playwright Core with Chromium and FFmpeg and run `node tools/preview_portal.cjs` after export.
+The example places a 72-block Nail 96 blocks above a flat surface, triggers launch at 12 seconds and uses power 32. It shares the mesh, material atlas, animation poses, descent calculation, impact clock stages, vapor data and cinematic fragment shader with the mod. The studio camera uses orthographic rays and a flat grid. Select **Play with sound** to restart from the beginning with audio, or pause on a chapter before enabling sound to start there. The exporter writes WAV and MP3 files alongside the HTML and embeds the MP3 in the page. The stereo mix uses the same Ogg assets and one-shot clock as the game with a listener 24 blocks from contact. The fracture lands at 14.20 s, the boom at 14.70 s and the dust front at 14.80 s. At 19.20 s the viewer cuts to a separate hovering Nail. At 20.20 s it demonstrates `/celestialnail remove <id>` with the game’s fracture meshes, motion and crumble sound. Select **Crumble** to inspect the fragments, then **Play** to replay the breakup from the start. Impact alone leaves the Nail embedded. Extended idle creaks, later aftershocks, Minecraft volume settings, camera shake, world particles, destruction and shader packs are outside the demo. To recreate the sheet, install Playwright Core with Chromium and FFmpeg and run `node tools/preview_portal.cjs` after export.
 
 ## Visual references
 
@@ -24,6 +24,10 @@ The example places a 72-block Nail 96 blocks above a flat surface, triggers laun
 * For version 7.3, compare [The World She Loves](https://www.youtube.com/watch?v=v-8PXQzDsRg), [quest footage](https://www.youtube.com/watch?v=ueZxtQE5faY&t=31s), [M.E.T.A. cinematics and fight](https://www.youtube.com/watch?v=Am4xWAWKybo&t=68s) and [weekly gameplay](https://www.youtube.com/watch?v=2fiQ97K7yqA&t=46s). Sky marks, halos, columns and shattering light recur across these scenes. The footage does not establish that every meteor volley or beam is a Nail attack.
 
 ## Rendering
+
+The storm and dust use the optical center recovered from the inverse world projection. Walking can translate that center. Sampling the direction independently of the depth buffer keeps nearby blocks from bending the sky. On 1.21.1 the renderer saves the world view and projection passed into the level draw before hand rendering can replace them.
+
+Manual removal releases the shell from the tip upward over 54 ticks, including 144 bevelled stone and crystal chips. The dust rises along the fracture, picks up cyan light from the core, then settles behind the heavier fragments. Dust shares the impact volume budget and follows the client dust setting. Removal adds no server entities or block edits.
 
 Following the general techniques discussed in [Guerrilla's Nubis presentation](https://www.guerrilla-games.com/read/nubis-authoring-real-time-volumetric-cloudscapes-with-the-decima-engine) and [Unreal's cloud documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine), the compositor integrates opacity along depth-limited rays. A tileable RG8 field stores cellular distance and smoothed random values. Wind shear, uneven coverage and fine erosion shape the storm. Two samples toward the aperture estimate self-shadow. The pass selects a single strongest storm and a single dust volume to bound GPU work.
 

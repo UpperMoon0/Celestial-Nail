@@ -22,6 +22,18 @@ class CelestialNailFractureTest {
         assertTrue(count>CelestialNailMesh.BODY.size(),"Fractures require interior surfaces");
         assertTrue(count<35000,"Temporary geometry must remain bounded");
     }
+    @Test void secondaryChipsReleaseAcrossTheHeightAndClearTheShell() {
+        int airborne=0;
+        for(var piece:CelestialNailFracture.BODY) {
+            if(!piece.chip())continue;
+            assertEquals(0,CelestialNailFracture.motion(piece,0).alpha());
+            var motion=CelestialNailFracture.motion(piece,24);
+            assertTrue(motion.alpha()>0);
+            if(Math.hypot(motion.dx(),motion.dz())>1)airborne++;
+        }
+        assertTrue(airborne>50);
+    }
+
     @Test void releasedFragmentsAccelerateDownInsteadOfDriftingAtConstantSpeed() {
         for(var piece:CelestialNailFracture.BODY) {
             float y20=CelestialNailFracture.motion(piece,20).dy();

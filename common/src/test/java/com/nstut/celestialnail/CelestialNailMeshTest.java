@@ -9,6 +9,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CelestialNailMeshTest {
     @Test
+    void crestRootIsClosedAgainstTheCrystal() {
+        // Walk the perimeter of the root. Each edge belongs to the cap and one outer wall.
+        var corners=java.util.List.of(new CelestialNailMesh.Point(.37F,6.81F,-.29F),
+                new CelestialNailMesh.Point(.37F,6.81F,.29F),new CelestialNailMesh.Point(.37F,7.36F,.29F),
+                new CelestialNailMesh.Point(.37F,7.36F,-.29F));
+        for(int i=0;i<4;i++) {
+            var a=corners.get(i);
+            var b=corners.get((i+1)%4);
+            long adjacent=CelestialNailMesh.BODY.stream().filter(f->{
+                var vertices=java.util.List.of(f.a(),f.b(),f.c(),f.d());
+                return vertices.contains(a) && vertices.contains(b);
+            }).count();
+            assertEquals(2,adjacent,"Exposed crest edge "+a+" to "+b);
+        }
+    }
+
+    @Test
     void meshHasFiniteNormalsAndFitsItsRenderBounds() {
         assertTrue(CelestialNailMesh.BODY.size() + CelestialNailMesh.SHARDS.size() < 10000,
                 "Keep the baked geometry within its per-entity vertex budget");

@@ -6,7 +6,7 @@ import static com.nstut.celestialnail.client.CelestialNailMesh.*;
 
 /** Baked, thick fracture shells; all faces in a fragment share one rigid transform. */
 public final class CelestialNailFracture {
-    public record Piece(List<Face> faces, Point pivot, float seed) {}
+    public record Piece(List<Face> faces, Point pivot, float seed, boolean chip) {}
     public record Motion(Point pivot,float cosY,float sinY,float cosZ,float sinZ,float dx,float dy,float dz,float alpha) {
         public Point rotateNormal(Point n) {
             float rx=n.x()*cosY-n.z()*sinY, rz=n.x()*sinY+n.z()*cosY;
@@ -54,8 +54,26 @@ public final class CelestialNailFracture {
             float x=0,y=0,z=0;
             for(Face f:faces){x+=f.a().x();y+=f.a().y();z+=f.a().z();}
             double noise=Math.sin(key*78.233+3.17)*43758.5453;
-            pieces.add(new Piece(List.copyOf(faces),new Point(x/faces.size(),y/faces.size(),z/faces.size()),(float)(noise-Math.floor(noise))));
+            pieces.add(new Piece(List.copyOf(faces),new Point(x/faces.size(),y/faces.size(),z/faces.size()),(float)(noise-Math.floor(noise)),false));
         });
+        if(source==CelestialNailMesh.BODY) {
+            // A staggered spray of bevelled stone chips and luminous core splinters.
+            Random rng=new Random(0xDA57L);
+            for(int i=0;i<144;i++) {
+                float y=(i+rng.nextFloat())/144*HEIGHT;
+                double angle=i*2.399963;
+                float radius=.32F*Math.min(1,y);
+                Point p=new Point(radius*(float)Math.cos(angle),y,radius*(float)Math.sin(angle));
+                float size=.034F+.145F*rng.nextFloat()*(i%4==0?1:.41F);
+                int mat=i%7==0?3:i%3==0?0:2;
+                List<Face> chip=new ArrayList<>();
+                for(var f:ImpactRubble.chunk(rng,size)) {
+                    chip.add(new Face(f.a().add(p),f.b().add(p),f.c().add(p),f.d().add(p),
+                            f.normal(),mat,f.material()==0?1:.76F).textured());
+                }
+                pieces.add(new Piece(List.copyOf(chip),p,rng.nextFloat(),true));
+            }
+        }
         return List.copyOf(pieces);
     }
     private static List<Face> split(Face face) {
@@ -95,12 +113,17 @@ public final class CelestialNailFracture {
         float strain=CelestialNailVisuals.smooth((age-(release-6))/6);
         float separation=strain*(.008F+seed*.009F);
         float fall=Math.max(0,age-release);
-        float impulse=CelestialNailVisuals.smooth(fall/4);
-        float yaw=(strain*.008F+fall*.065F)*(seed-.5F),roll=(strain*.004F+fall*(.018F+seed*.023F))*(seed>.5F?1:-1);
+        // Impulse decays with air drag. The dense shell drops through the slower dust.
+        float spin=piece.chip()?4.5F:1;
+        float yaw=(strain*.01F+fall*.092F*spin)*(seed-.5F);
+        float roll=(strain*.006F+fall*(.023F+seed*.046F)*spin)*(seed>.5F?1:-1);
         float length=(float)Math.hypot(p.x(),p.z());
-        float burst=separation+(.045F*impulse+fall*.009F)*( .65F+seed*.7F);
-        float alpha=1-CelestialNailVisuals.smooth((fall-18)/17);
+        float drift=1-(float)Math.exp(-fall*.068F);
+        float burst=separation+drift*(piece.chip()?1.35F+2.8F*seed:.28F+seed*1.12F);
+        float lift=piece.chip()?.025F+.095F*seed:.014F*seed;
+        float alpha=1-CelestialNailVisuals.smooth((fall-17-5*seed)/13);
+        if(piece.chip()) alpha*=CelestialNailVisuals.smooth(fall/1.5F);
         return new Motion(p,(float)Math.cos(yaw),(float)Math.sin(yaw),(float)Math.cos(roll),(float)Math.sin(roll),
-                length<.001F?0:p.x()/length*burst,-.012F*fall*fall,length<.001F?0:p.z()/length*burst,alpha);
+                length<.001F?0:p.x()/length*burst,fall*(lift-.009F*fall),length<.001F?0:p.z()/length*burst,alpha);
     }
 }
