@@ -107,7 +107,7 @@ public final class CelestialNailAtmosphere {
                 if(e.drone==null) { e.drone=new CelestialNailAtmosphereSound("presence",true);mc.getSoundManager().play(e.drone); }
                 e.drone.gain=presence*.65F*(1-CelestialNailVisuals.smooth(launch/24));
                 if(launch>=24&&launch<30) muffle=Math.max(muffle,near*.95F);
-                if(launch<0&&age>270&&now%200==Math.floorMod(n.getId(),200)) sound("crystal_creak",near*.35F);
+                if(launch<0&&age>390&&now%340==Math.floorMod(n.getId(),340)) sound("halo",near*.31F);
                 // Emit at the visible Nail, including while it moves through the opening.
                 if(age>CelestialNailVisuals.OPEN_TICKS && !n.isLaunched()) {
                     double tip=n.getY()+(n.portalY()-n.getY())*(1-CelestialNailVisuals.emergence(age));

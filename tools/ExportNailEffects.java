@@ -65,7 +65,7 @@ public final class ExportNailEffects {
     private static String soundtrack(int hit,Path html) throws Exception {
         List<Sound> tracks=new ArrayList<>();
         tracks.add(new Sound("portal_open",.85F,0,""));
-        tracks.add(new Sound("presence",.55F,0,",aloop=loop=1:size=384000,afade=t=in:d=2,afade=t=out:st=12:d=1.2"));
+        tracks.add(new Sound("presence",.55F,0,",aloop=loop=1:size=480000,afade=t=in:d=2,afade=t=out:st=12:d=1.2"));
         NailAudio cues=new NailAudio();
         for(int tick=0;tick<hit+100;tick++) {
             int delay=tick*50;
