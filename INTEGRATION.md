@@ -51,6 +51,6 @@ The documented external control surface is the command interface. Internal entit
 
 For reusable scheduled explosions or terrain passes in your own Java mod, use the [Perfomant Boom library](https://github.com/UpperMoon0/Perfomant-Boom) directly. Depend on Nail when you need its actual strike entity and presentation, not merely its terrain engine.
 
-For changes to Nail itself, follow [CONTRIBUTING.md](CONTRIBUTING.md). Build the Boom version selected by `boom_version` into Maven local before building Nail; the CI dependency revision is configured by `PERFOMANT_BOOM_REF`. The dependency must exist at the selected version/revision. Nail's source and runtime tests remain in this repository; its dependencies own their own releases.
+For changes to Nail itself, follow [CONTRIBUTING.md](CONTRIBUTING.md). Build the Boom version selected by `boom_version` into Maven local before building Nail; the CI dependency revision is pinned by `BOOM_SHA` in the central Jenkins library. The dependency must exist at the selected version/revision. Nail's source and runtime tests remain in this repository; its dependencies own their own releases.
 
 Validate command permissions, duplicate IDs, delayed launch, cancellation, save/reload and client presentation for your scenario. See [TESTING.md](TESTING.md) for the repository's test scope and [architecture](docs/ARCHITECTURE.md) for responsibilities.

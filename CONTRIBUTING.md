@@ -28,6 +28,6 @@ If you republish Boom under the same version, stop the dev client and run Nail's
 - Use [TESTING.md](TESTING.md) to select meaningful regression and runtime checks. A build does not prove rendering or a complete impact.
 - Update the appropriate `changelog/<version>.md`, compatibility guidance and [CURSEFORGE.md](CURSEFORGE.md) when users' setup or behavior changes.
 
-CI resolves Boom from repository variable `PERFOMANT_BOOM_REF`, defaulting to `main`. Coordinate API and consumer revisions and land the Boom API first. See [RELEASING.md](RELEASING.md) for release preparation; the publisher requires configured CurseForge IDs, a pinned Boom commit and passing validation.
+The central Jenkins library pins Boom to an exact commit in `nstutCelestialNail.groovy`. Coordinate API and consumer revisions and land the Boom API first. See [RELEASING.md](RELEASING.md) for release preparation; the publisher requires configured CurseForge IDs, a pinned Boom commit and passing validation.
 
 Contributions are distributed under the repository's [MIT License](LICENSE). Keep loader metadata consistent with that license.
