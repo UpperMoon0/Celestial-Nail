@@ -77,7 +77,7 @@ Report the exact command, game/loader/mod versions, `latest.log`, and any crash 
 
 ## Verification scope
 
-All five targets have build coverage. The isolated complete-impact regressions run on NeoForge 1.21.1. That suite is not a five-target visual, multiplayer, or performance certification. See [TESTING.md](../TESTING.md) and [the runtime audit](runtime-audit.md).
+See [TESTING.md](../TESTING.md) for verification steps.
 
 For full command operation see [USAGE.md](../USAGE.md); for automation and Java integration boundaries see [INTEGRATION.md](../INTEGRATION.md).
 
