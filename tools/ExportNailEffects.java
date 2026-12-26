@@ -6,6 +6,7 @@ import com.nstut.celestialnail.client.NailMeshClipper;
 import com.nstut.celestialnail.client.NailSurface;
 import com.nstut.celestialnail.client.VaporNoise;
 import com.nstut.celestialnail.CinematicDustShape;
+import com.nstut.celestialnail.client.NailAudio;
 import java.nio.*;
 import java.nio.file.*;
 import java.util.*;
@@ -58,6 +59,38 @@ public final class ExportNailEffects {
         return draws.toString();
     }
 
+    private record Sound(String name,float gain,int delay,String filter) {}
+
+    /** Render the same one-shots heard by a listener standing 24 blocks from contact. */
+    private static String soundtrack(int hit,Path html) throws Exception {
+        List<Sound> tracks=new ArrayList<>();
+        tracks.add(new Sound("portal_open",.85F,0,""));
+        tracks.add(new Sound("presence",.55F,0,",aloop=loop=1:size=384000,afade=t=in:d=2,afade=t=out:st=12:d=1.2"));
+        NailAudio cues=new NailAudio();
+        for(int tick=0;tick<hit+100;tick++) {
+            int delay=tick*50;
+            cues.tick(tick,tick-LAUNCH,tick-hit,24,tick<hit?.85F:.96F,
+                    (event,gain)->tracks.add(new Sound(event.equals("aftershock")?"shockwave":event,gain,delay,"")));
+        }
+        List<String> command=new ArrayList<>(List.of("ffmpeg","-v","error","-y"));
+        StringBuilder filters=new StringBuilder(),inputs=new StringBuilder();
+        for(int i=0;i<tracks.size();i++) {
+            var t=tracks.get(i);
+            command.addAll(List.of("-i","common/src/main/resources/assets/celestial_nail/sounds/"+t.name+".ogg"));
+            filters.append("["+i+":a]volume="+t.gain+t.filter+",adelay="+t.delay+":all=1[a"+i+"];");
+            inputs.append("[a"+i+"]");
+        }
+        double end=(hit+100)/20.0;
+        filters.append(inputs).append("amix=inputs="+tracks.size()+":normalize=0,alimiter=limit=0.89:level=0:latency=1,afade=t=out:st="+(end-.82)+":d=0.82,atrim=end="+end);
+        Path wav=html.resolveSibling(html.getFileName().toString()+".wav");
+        command.addAll(List.of("-filter_complex",filters.toString(),"-ar","48000",wav.toString()));
+        if(new ProcessBuilder(command).inheritIO().start().waitFor()!=0) throw new java.io.IOException("Mix failed");
+        Path mp3=html.resolveSibling(html.getFileName().toString()+".mp3");
+        if(new ProcessBuilder("ffmpeg","-v","error","-y","-i",wav.toString(),"-c:a","libmp3lame","-q:a","2",mp3.toString())
+                .inheritIO().start().waitFor()!=0) throw new java.io.IOException("Encoding failed");
+        return Base64.getEncoder().encodeToString(Files.readAllBytes(mp3));
+    }
+
     public static void main(String[] args) throws Exception {
         double speed=0;
         descent.add(TIP);
@@ -83,6 +116,7 @@ public final class ExportNailEffects {
                     com.nstut.celestialnail.CinematicTimeline.dust(t)}));
         }
         String html=Files.readString(Path.of("tools/nail-effects.html")).replace("__ATLAS__",atlas)
+                .replace("__MIX__",soundtrack((int)hit,Path.of(args[0])))
                 .replace("__SIZE__",Integer.toString(VaporNoise.SIZE))
                 .replace("__VAPOR__",Base64.getEncoder().encodeToString(VaporNoise.create()))
                 .replace("__POST__",shader).replace("__PULSES__",pulses.toString())

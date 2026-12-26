@@ -4,7 +4,7 @@
 
 ## Run without Minecraft
 
-From the project root with a JDK configured for Gradle, run the following in PowerShell.
+From the project root with a JDK configured for Gradle and FFmpeg with libmp3lame on PATH, run the following in PowerShell.
 
 ```powershell
 .\gradlew.bat :common:classes
@@ -14,7 +14,7 @@ java -cp "build/fx-view;common/build/classes/java/main" ExportNailEffects build/
 
 Open `build/Nail-effects.html` in a WebGL 2 browser. **Bright flashes** occur at contact. Uncheck Flashes to skip the contact grade. Reduced-motion preferences disable it initially. Press Space to pause, drag to orbit and use the wheel to zoom. Impact pauses at 14.20 s. Burst shows the incandescent front at 14.80 s.
 
-The example places a 72-block Nail 96 blocks above a flat surface, triggers launch at 12 seconds and uses power 32. It shares the mesh, material atlas, animation poses, descent calculation, impact clock stages, vapor data and cinematic fragment shader with the mod. The studio camera uses orthographic rays and a flat grid. The preview omits game sounds, camera shake, world particles, destruction and shader packs. To recreate the sheet, install Playwright Core with Chromium and FFmpeg and run `node tools/preview_portal.cjs` after export.
+The example places a 72-block Nail 96 blocks above a flat surface, triggers launch at 12 seconds and uses power 32. It shares the mesh, material atlas, animation poses, descent calculation, impact clock stages, vapor data and cinematic fragment shader with the mod. The studio camera uses orthographic rays and a flat grid. Select **Play with sound** to restart from the beginning with audio, or pause on a chapter before enabling sound to start there. The exporter writes WAV and MP3 files alongside the HTML and embeds the MP3 in the page. The stereo mix uses the same Ogg assets and one-shot clock as the game with a listener 24 blocks from contact. The fracture lands at 14.20 s, the boom at 14.70 s and the dust front at 14.80 s. The mix fades out at the end of the preview. Extended idle creaks, later aftershocks, manual removal, Minecraft volume settings, camera shake, world particles, destruction and shader packs are outside the demo. To recreate the sheet, install Playwright Core with Chromium and FFmpeg and run `node tools/preview_portal.cjs` after export.
 
 ## Visual references
 

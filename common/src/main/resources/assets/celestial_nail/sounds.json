@@ -9,15 +9,8 @@
       }
     ]
   },
-  "presence": {
-    "sounds": [
-      {
-        "name": "celestial_nail:presence",
-        "stream": true
-      }
-    ]
-  },
   "sky_crack": {
+    "subtitle": "subtitles.celestial_nail.sky_crack",
     "sounds": [
       {
         "name": "celestial_nail:sky_crack",
@@ -25,7 +18,17 @@
       }
     ]
   },
+  "presence": {
+    "subtitle": "subtitles.celestial_nail.presence",
+    "sounds": [
+      {
+        "name": "celestial_nail:presence",
+        "stream": true
+      }
+    ]
+  },
   "crystal_creak": {
+    "subtitle": "subtitles.celestial_nail.crystal_creak",
     "sounds": [
       {
         "name": "celestial_nail:crystal_creak",
@@ -33,7 +36,44 @@
       }
     ]
   },
+  "halo": {
+    "subtitle": "subtitles.celestial_nail.halo",
+    "sounds": [
+      {
+        "name": "celestial_nail:halo",
+        "stream": false
+      }
+    ]
+  },
+  "portal_close": {
+    "subtitle": "subtitles.celestial_nail.portal_close",
+    "sounds": [
+      {
+        "name": "celestial_nail:portal_close",
+        "stream": false
+      }
+    ]
+  },
+  "plunge": {
+    "subtitle": "subtitles.celestial_nail.plunge",
+    "sounds": [
+      {
+        "name": "celestial_nail:plunge",
+        "stream": false
+      }
+    ]
+  },
+  "contact": {
+    "subtitle": "subtitles.celestial_nail.contact",
+    "sounds": [
+      {
+        "name": "celestial_nail:contact",
+        "stream": false
+      }
+    ]
+  },
   "impact_boom": {
+    "subtitle": "subtitles.celestial_nail.impact_boom",
     "sounds": [
       {
         "name": "celestial_nail:impact_boom",
@@ -41,7 +81,17 @@
       }
     ]
   },
+  "dust_front": {
+    "subtitle": "subtitles.celestial_nail.dust_front",
+    "sounds": [
+      {
+        "name": "celestial_nail:dust_front",
+        "stream": true
+      }
+    ]
+  },
   "aftershock": {
+    "subtitle": "subtitles.celestial_nail.aftershock",
     "sounds": [
       {
         "name": "celestial_nail:shockwave",
@@ -49,10 +99,11 @@
       }
     ]
   },
-  "portal_close": {
+  "crumble": {
+    "subtitle": "subtitles.celestial_nail.crumble",
     "sounds": [
       {
-        "name": "celestial_nail:portal_close",
+        "name": "celestial_nail:crumble",
         "stream": true
       }
     ]

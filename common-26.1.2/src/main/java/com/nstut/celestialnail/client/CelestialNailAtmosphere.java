@@ -22,7 +22,8 @@ public final class CelestialNailAtmosphere {
         CelestialNailEntity nail;
         Vec3 center;
         long impact=-1;
-        boolean boom, crack, closing, crumbling;
+        boolean crumbling;
+        final NailAudio audio=new NailAudio();
         CelestialNailAtmosphereSound drone;
         final com.nstut.celestialnail.ImpactPresentationClock pulse=new com.nstut.celestialnail.ImpactPresentationClock();
         Echo(CelestialNailEntity nail) { this.nail=nail; center=nail.position(); }
@@ -85,7 +86,7 @@ public final class CelestialNailAtmosphere {
                 continue;
             }
             if(n.isCrumbling()) {
-                if(!e.crumbling){e.crumbling=true;sound("crystal_creak",near*.8F);}
+                if(!e.crumbling){e.crumbling=true;if(n.crumbleAge(0)<10)sound("crumble",near*.9F);}
                 if(e.drone!=null){e.drone.finish();e.drone=null;}
                 farPlane=Math.max(farPlane,Math.abs(n.getY()+h-mc.player.getY())+128);
                 float crumble=n.crumbleAge(0);
@@ -97,17 +98,16 @@ public final class CelestialNailAtmosphere {
                 }
                 continue;
             }
+            e.audio.tick(age,launch,impact,distance,near,CelestialNailAtmosphere::sound);
             if(impact<0) {
                 farPlane=Math.max(farPlane,Math.min(32768,Math.abs(n.portalY()+h*1.5-mc.player.getY())+h+128));
                 float presence=CelestialNailVisuals.smooth(age/40)*near;
                 darkness=Math.max(darkness,presence*(.18F+.15F*CataclysmTimeline.charge(launch)));
                 muffle=Math.max(muffle,presence*.65F);
                 if(e.drone==null) { e.drone=new CelestialNailAtmosphereSound("presence",true);mc.getSoundManager().play(e.drone); }
-                e.drone.gain=presence*(launch>=24?0:.65F);
-                if(!e.crack&&age<30) {e.crack=true;sound("sky_crack",near*.75F);}
-                if(!e.closing&&launch>=0&&launch<24) {e.closing=true;sound("portal_close",near);}
+                e.drone.gain=presence*.65F*(1-CelestialNailVisuals.smooth(launch/24));
                 if(launch>=24&&launch<30) muffle=Math.max(muffle,near*.95F);
-                if(launch<0&&now%160==Math.floorMod(n.getId(),160)) sound("crystal_creak",near*.35F);
+                if(launch<0&&age>270&&now%200==Math.floorMod(n.getId(),200)) sound("crystal_creak",near*.35F);
                 // Emit at the visible Nail, including while it moves through the opening.
                 if(age>CelestialNailVisuals.OPEN_TICKS && !n.isLaunched()) {
                     double tip=n.getY()+(n.portalY()-n.getY())*(1-CelestialNailVisuals.emergence(age));
@@ -130,8 +130,7 @@ public final class CelestialNailAtmosphere {
                 // The impact frame is sampled per render frame by the procedural compositor.
                 shake=Math.max(shake,near*CataclysmTimeline.shake(impact-arrival)*CinematicSettings.shakeIntensity);
                 muffle=Math.max(muffle,near*after*.4F);
-                if(!e.boom&&impact>=arrival) { e.boom=true;if(impact<arrival+20)sound("impact_boom",near); }
-                if(impact>arrival+80&&now%150==Math.floorMod(n.getId(),150)) sound("aftershock",near*.45F*after);
+                if(impact>arrival+210&&now%150==Math.floorMod(n.getId(),150)) sound("aftershock",near*.45F*after);
                 if(impact<90) for(int j=0;j<5;j++) {
                     double r=Math.min(n.power(),impact*.7),a=RANDOM.nextDouble()*Math.PI*2;
                     particle(impact<24 ? ParticleTypes.END_ROD : ParticleTypes.CLOUD,e.center.x+Math.cos(a)*r,e.center.y+RANDOM.nextDouble()*Math.min(100,impact*.6),e.center.z+Math.sin(a)*r,random(.12),.4,random(.12));
@@ -232,7 +231,7 @@ public final class CelestialNailAtmosphere {
         Minecraft.getInstance().level.addParticle(type,x,y,z,vx,vy,vz);
     }
     private static void sound(String name,float volume) {
-        CelestialNailAtmosphereSound sound=new CelestialNailAtmosphereSound(name,false);sound.gain=volume;
+        CelestialNailAtmosphereSound sound=new CelestialNailAtmosphereSound(name,false);sound.setGain(volume);
         Minecraft.getInstance().getSoundManager().play(sound);
     }
 }

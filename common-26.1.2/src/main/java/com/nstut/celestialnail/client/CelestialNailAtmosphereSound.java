@@ -9,9 +9,10 @@ final class CelestialNailAtmosphereSound extends AbstractTickableSoundInstance {
     float gain;
     CelestialNailAtmosphereSound(String name,boolean repeat) {
         super(SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("celestial_nail",name)),SoundSource.AMBIENT,SoundInstance.createUnseededRandom());
-        looping=repeat; delay=0; relative=true; attenuation=SoundInstance.Attenuation.NONE; volume=1;
+        looping=repeat; delay=0; relative=true; attenuation=SoundInstance.Attenuation.NONE; volume=0;
     }
     public boolean canStartSilent() {return true;}
-    public void tick() {volume=Math.max(0,Math.min(1,gain));}
+    void setGain(float value) {gain=value; volume=Math.max(0,Math.min(1,value));}
+    public void tick() {setGain(gain);}
     void finish() {stop();}
 }

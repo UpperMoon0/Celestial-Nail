@@ -18,14 +18,14 @@ button:hover,button.active{border-color:#edce8d;color:#ffe6a7;background:#403625
 input[type=range]{accent-color:#e9c67d;flex:1;min-width:50px;cursor:pointer}
 output{font:13px monospace;color:#d9e6f6;min-width:105px}
 nav{flex-wrap:wrap}nav button{flex:1;padding:7px 5px;font-size:13px}
-@media(max-width:660px){#hint,header small{display:none}footer{padding:10px;gap:8px}nav button,button,select{font-size:11px;padding:7px}#play{width:52px}output{min-width:40px;font-size:11px}article{flex-wrap:wrap}nav button{flex:1 1 21%}}
+article{flex-wrap:wrap}#listen{color:#f5d795}@media(max-width:840px){#hint,header small{display:none}footer{padding:10px;gap:8px}nav button,button,select{font-size:11px;padding:7px}#play{width:52px}output{min-width:40px;font-size:11px}article{flex-wrap:wrap}nav button{flex:1 1 21%}}
 </style>
 <main><section><canvas id="scene"></canvas>
 <header><small>Offline model preview &nbsp; / &nbsp; 72 blocks</small><h1>Celestial Nail</h1></header>
-<aside id="phase">Loading…</aside><div id="hint">Drag to orbit · Wheel to zoom<br>Space to pause · Silent preview</div>
+<aside id="phase">Loading…</aside><div id="hint">Drag to orbit · Wheel to zoom<br>Space to pause · Stereo mix</div>
 </section>
 <footer><article>
-<button id="play">Pause</button><input id="seek" type="range" min="0" step="1" value="0" aria-label="Timeline">
+<button id="play">Pause</button><button id="listen" aria-pressed="false">Play with sound</button><input id="seek" type="range" min="0" step="1" value="0" aria-label="Timeline">
 <output id="time"></output>
 <select id="speed" aria-label="Speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select>
 <select id="view" aria-label="Camera"><option>Follow</option><option>Wide</option><option>Opening</option><option>Tip</option><option>Collar</option></select>
@@ -128,7 +128,27 @@ let pos=0,playing=true,zoom=1,turn=0,tilt=0,prev=0;
 const seek=$('seek'),phase=$('phase'),play=$('play'),view=$('view');
 seek.max=frames.length-1;
 const chapters=[['Summon',0,24],['Emerge',30,92],['Hover',170,199],['Charge',240,259],['Drop',270,hit-4],['Impact',hit,hit],['Burst',hit+2,hit+12],['Aftermath',hit+30,hit+62]];
-function pause(value){playing=!value;play.textContent=playing?'Pause':'Play'}
+const mix=new Audio('data:audio/mpeg;base64,__MIX__'),listen=$('listen');
+let audible=false,firstListen=true;
+mix.loop=true;
+function syncAudio(){
+ mix.pause();
+ if(audible && playing){
+   mix.currentTime=pos/60;
+   mix.playbackRate=+$('speed').value;
+   mix.play().catch(err=>{if(err.name!=='AbortError'){listen.textContent='Audio unavailable';audible=false}});
+ }
+}
+function pause(value){playing=!value;play.textContent=playing?'Pause':'Play';syncAudio()}
+listen.onclick=()=>{
+ audible=!audible;
+ listen.setAttribute('aria-pressed',String(audible));
+ listen.textContent=audible?'Mute':'Sound on';
+ if(firstListen && playing)pos=0;
+ firstListen=false;
+ if(audible)pause(false);else syncAudio();
+};
+$('speed').onchange=()=>{mix.playbackRate=+$('speed').value};
 function reset(){zoom=1;tilt=turn=0;view.selectedIndex=0}
 for(const [name,start,sample] of chapters){
  const b=document.createElement('button');b.textContent=name;
@@ -144,7 +164,7 @@ function smooth(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 let lastPose;
 function draw(ms){
  if(playing&&prev){
-   const next=pos+Math.min(100,ms-prev)*.06*Number($('speed').value);
+   const next=audible?mix.currentTime*60:pos+Math.min(100,ms-prev)*.06*Number($('speed').value);
    pos=pos<hit*3&&next>=hit*3?hit*3:next%frames.length;
  }
  prev=ms;

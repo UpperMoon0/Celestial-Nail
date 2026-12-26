@@ -1,9 +1,10 @@
-"""Generate the remaining synthesized ambience; preserve user-supplied impact, portal and shockwave recordings. Requires numpy and ffmpeg."""
+"""Recreate the archived procedural cues under build/legacy-sounds. Requires numpy and ffmpeg."""
 from pathlib import Path
 import subprocess, wave
 import numpy as np
 RATE=24000
-out=Path(__file__).resolve().parents[1]/'common/src/main/resources/assets/celestial_nail/sounds'
+out=Path(__file__).resolve().parents[1]/'build/legacy-sounds'
+out.mkdir(exist_ok=True,parents=True)
 rng=np.random.default_rng(729)
 for name,seconds in [('presence',12),('sky_crack',4),('crystal_creak',3)]:
  t=np.arange(int(RATE*seconds))/RATE
