@@ -1,6 +1,6 @@
 # Storm and impact preview
 
-![Eight phases from the offline viewer](celestial-portal-sequence.png)
+![Nine phases from the offline viewer](celestial-portal-sequence.png)
 
 ## Run without Minecraft
 
@@ -12,7 +12,7 @@ javac -cp common/build/classes/java/main -d build/fx-view tools/ExportNailEffect
 java -cp "build/fx-view;common/build/classes/java/main" ExportNailEffects build/Nail-effects.html
 ```
 
-Open `build/Nail-effects.html` in a WebGL 2 browser. **Bright flashes** occur at contact. Uncheck Flashes to skip the contact grade. Reduced-motion preferences disable it initially. Press Space to pause, drag to orbit and use the wheel to zoom. Impact pauses at 14.20 s. Burst shows the incandescent front at 14.80 s.
+Open `build/Nail-effects.html` in a WebGL 2 browser. **Bright flashes** occur at contact. Uncheck Flashes to skip the contact grade. Reduced-motion preferences disable it initially. Press Space to pause, drag to orbit and use the wheel to zoom. Impact pauses at 14.20 s. Burst shows the incandescent front at 14.70 s. Rubble pauses at 15.30 s for inspection from different angles.
 
 The example places a 72-block Nail 96 blocks above a flat surface, triggers launch at 12 seconds and uses power 32. It shares the mesh, material atlas, animation poses, descent calculation, impact clock stages, vapor data and cinematic fragment shader with the mod. The studio camera uses orthographic rays and a flat grid. Select **Play with sound** to restart from the beginning with audio, or pause on a chapter before enabling sound to start there. The exporter writes WAV and MP3 files alongside the HTML and embeds the MP3 in the page. The stereo mix uses the same Ogg assets and one-shot clock as the game with a listener 24 blocks from contact. The fracture lands at 14.20 s, the boom at 14.70 s and the dust front at 14.80 s. The mix fades out at the end of the preview. Extended idle creaks, later aftershocks, manual removal, Minecraft volume settings, camera shake, world particles, destruction and shader packs are outside the demo. To recreate the sheet, install Playwright Core with Chromium and FFmpeg and run `node tools/preview_portal.cjs` after export.
 
@@ -29,4 +29,4 @@ Following the general techniques discussed in [Guerrilla's Nubis presentation](h
 
 The emblem faces each camera while its center stays fixed above the Nail. A depth-tested mesh draws the loops. The storm shader leaves the full projected radius clear and fades vapor in beyond its edge. The emblem holds through charging and contracts in the final six ticks before release.
 
-Launch bends the scene around the projected shaft. Impact emits small sparks, a pressure ring and illuminated dust. The ground front spreads and drops while the central plume rises and cools. The existing [client settings](REFERENCE.md) control flashes, shake and dust. Disabling dust leaves the overhead storm enabled. The volumetric effects require the OpenGL compositor. Geometry and ordinary particles remain if it fails.
+Launch bends the scene around the projected shaft. Impact emits small sparks, a pressure ring and illuminated dust. Twenty-one staggered fracture sites launch 168 tumbling slabs and smaller chips. Each piece has a fixed spin axis, gravity-driven arc and light from the blast on its inward faces. The studio viewer uses the same baked shapes and samples their transforms from the game code. Rocks use the Nail atlas stone colors. The trajectory assumes a flat impact plane with a circular crater, allowing one low bounce beyond the rim. Actual terrain can occlude fragments. These client visuals add no block edits, server entities, collision or damage. The ground front spreads and drops while the central plume rises and cools. The existing [client settings](REFERENCE.md) control flashes, shake and dust. Disabling dust leaves the overhead storm enabled. The volumetric effects require the OpenGL compositor. Geometry and ordinary particles remain if it fails.

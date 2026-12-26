@@ -134,7 +134,20 @@ public final class CelestialNailAtmosphere {
                 if(impact<90) for(int j=0;j<5;j++) {
                     double r=Math.min(n.power(),impact*.7),a=RANDOM.nextDouble()*Math.PI*2;
                     particle(impact<24 ? ParticleTypes.END_ROD : ParticleTypes.CLOUD,e.center.x+Math.cos(a)*r,e.center.y+RANDOM.nextDouble()*Math.min(100,impact*.6),e.center.z+Math.sin(a)*r,random(.12),.4,random(.12));
-                    if(impact<65) particle(new BlockParticleOption(ParticleTypes.BLOCK,Blocks.DEEPSLATE.defaultBlockState()),e.center.x+random(r),e.center.y+20+RANDOM.nextDouble()*40,e.center.z+random(r),random(.3),-.4,random(.3));
+                }
+                // A few puffs follow the large slabs and mark their return to the ground.
+                if(impact>0 && impact<ImpactRubble.END) {
+                    var slabs=ImpactRubble.PIECES;
+                    for(int i=0;i<slabs.size() && budget>0;i+=8) {
+                        var piece=slabs.get(i);
+                        var m=ImpactRubble.motion(piece,impact,n.power(),h);
+                        if(m==null) continue;
+                        var p=m.center();
+                        if((impact<18 && ((int)impact+i/8)%4==0) ||
+                                (impact>20 && p.y()<2 && Math.hypot(p.x(),p.z())>n.power())) {
+                            particle(ParticleTypes.CLOUD,e.center.x+p.x(),e.center.y+p.y(),e.center.z+p.z(),0,.045,0);
+                        }
+                    }
                 }
                 // Fixed branching seams on the cleared spherical bowl, rebuilt with particles as the world settles.
                 if(impact>40 && after>.1 && now%3==0) for(int j=0;j<8;j++) {

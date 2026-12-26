@@ -9,7 +9,7 @@ async function capture() {
     const page = await browser.newPage({viewport: {width: 920, height: 680}});
     await page.goto(pathToFileURL(process.argv[2] || 'build/Nail-effects.html').href);
     const inputs = [];
-    for (const [index, name] of ['Summon', 'Emerge', 'Hover', 'Charge', 'Drop', 'Impact', 'Burst', 'Aftermath'].entries()) {
+    for (const [index, name] of ['Summon', 'Emerge', 'Hover', 'Charge', 'Drop', 'Impact', 'Burst', 'Rubble', 'Aftermath'].entries()) {
       await page.getByRole('button', {name, exact: true}).click();
       await page.locator('aside').filter({hasText:name}).waitFor({timeout:30000});
       const path = 'build/phase-' + index + '.png';
@@ -17,7 +17,7 @@ async function capture() {
       inputs.push('-i', path);
     }
     execFileSync('ffmpeg', ['-v','error','-y', ...inputs, '-filter_complex',
-      'xstack=inputs=8:layout=0_0|w0_0|w0+w1_0|w0+w1+w2_0|0_h0|w0_h0|w0+w1_h0|w0+w1+w2_h0,scale=2400:-1',
+      'xstack=inputs=9:grid=3x3,scale=1980:-2',
       'docs/celestial-portal-sequence.png'], {windowsHide:true});
   } finally {
     await browser.close();

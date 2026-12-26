@@ -73,6 +73,14 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
         }
 
         float fade=visibility;
+        if(impactAge>=0 && impactAge<ImpactRubble.END && crumbleAge<0 && fade>0) {
+            pose.pushPose();
+            pose.translate(0,impactOffset,0);
+            float power=state.power;
+            nodes.submitCustomGeometry(pose,CelestialNailSkyRender.TYPE,(transform,out) ->
+                    drawRubble(transform,out,light,impactAge,power,height,fade));
+            pose.popPose();
+        }
         NailEffects.emit(age,launchAge,impactAge,crumbleAge,height,portalOffset,impactOffset,
                 CinematicSettings.impactMode,(mesh,y,width,length,yaw,alpha)->{
                     pose.pushPose();
@@ -135,11 +143,19 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
     private static void vertex(PoseStack.Pose pose, VertexConsumer out, CelestialNailMesh.Face face,
                                CelestialNailMesh.Point point, float s, float t, int light, float alpha, float age) {
         var surface=NailSurface.sample(face,point,s,t,alpha,age);
-        var normal=face.normal();
+        writeVertex(pose,out,point,face.normal(),surface,light);
+    }
+
+    private static void drawRubble(PoseStack.Pose pose,VertexConsumer out,int light,float age,float power,float height,float fade) {
+        ImpactRubble.emit(age,power,height,fade,(p,n,s)->writeVertex(pose,out,p,n,s,light));
+    }
+
+    private static void writeVertex(PoseStack.Pose pose,VertexConsumer out,CelestialNailMesh.Point point,
+                                    CelestialNailMesh.Point normal,NailSurface.Sample surface,int light) {
         // Match ModelPart/vanilla entities: lightmap, overlay and pose-transformed normal are real attributes.
         out.addVertex(pose, point.x(), point.y(), point.z())
                 .setColor(surface.red(),surface.green(),surface.blue(),surface.alpha()).setUv(surface.u(),surface.v())
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(face.emissive()?LightCoordsUtil.FULL_BRIGHT:light)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(pose,normal.x(),normal.y(),normal.z());
     }
 }

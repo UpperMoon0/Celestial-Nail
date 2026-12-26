@@ -2,6 +2,7 @@ import com.nstut.celestialnail.CataclysmTimeline;
 import com.nstut.celestialnail.CelestialNailVisuals;
 import com.nstut.celestialnail.ImpactSequence;
 import com.nstut.celestialnail.client.NailEffects;
+import com.nstut.celestialnail.client.ImpactRubble;
 import com.nstut.celestialnail.client.NailMeshClipper;
 import com.nstut.celestialnail.client.NailSurface;
 import com.nstut.celestialnail.client.VaporNoise;
@@ -20,17 +21,44 @@ public final class ExportNailEffects {
     private static final float SKY=TIP+CelestialNailVisuals.portalHeight(H);
     private static final List<Float> descent=new ArrayList<>();
 
-    private static String vertices(List<Face> mesh) {
+    private static String vertices(List<Face> mesh,boolean rubble) {
         ByteBuffer data=ByteBuffer.allocate(mesh.size()*4*9*4).order(ByteOrder.LITTLE_ENDIAN);
         NailMeshClipper.emit(mesh,Float.POSITIVE_INFINITY,(f,p,s,t)->{
             var color=NailSurface.sample(f,p,s,t,1,-1);
             float shade=f.emissive()?1:f.shade();
             data.putFloat(p.x()).putFloat(p.y()).putFloat(p.z());
             data.putFloat(color.u()).putFloat(color.v());
+            if(rubble) {
+                data.putFloat(f.normal().x()).putFloat(f.normal().y()).putFloat(f.normal().z()).putFloat(f.material()==0?.61F:1);
+                return;
+            }
             data.putFloat(color.red()*shade).putFloat(color.green()*shade)
                     .putFloat(color.blue()*shade).putFloat(color.alpha());
         });
         return Base64.getEncoder().encodeToString(data.array());
+    }
+
+    private static void column(ByteBuffer out,Point p,float w) {
+        out.putFloat(p.x()).putFloat(p.y()).putFloat(p.z()).putFloat(w);
+    }
+
+    // One matrix per live fragment. Its fourth row carries the lighting parameters.
+    private static String rubbleFrames() {
+        int count=ImpactRubble.PIECES.size();
+        ByteBuffer data=ByteBuffer.allocate(count*ImpactRubble.END*3*18*4).order(ByteOrder.LITTLE_ENDIAN);
+        for(int k=0;k<ImpactRubble.END*3;k++) {
+            for(int id=0;id<count;id++) {
+                var piece=ImpactRubble.PIECES.get(id);
+                var m=ImpactRubble.motion(piece,k/3f,32,H);
+                if(m==null) continue;
+                data.putFloat(k).putFloat(id);
+                column(data,m.x(),m.scale());
+                column(data,m.y(),piece.shade());
+                column(data,m.z(),m.heat());
+                column(data,m.center(),m.alpha());
+            }
+        }
+        return Base64.getEncoder().encodeToString(Arrays.copyOf(data.array(),data.position()));
     }
 
     private static String pose(List<Face> mesh,float y,float w,float h,float rotation,float alpha) {
@@ -100,7 +128,8 @@ public final class ExportNailEffects {
         }
         float hit=LAUNCH+CelestialNailVisuals.CLOSE_TICKS+descent.size()-1;
         StringJoiner geometry=new StringJoiner(",","[","]"), frames=new StringJoiner(",","[","]");
-        for(var mesh:meshes) geometry.add("\""+vertices(mesh)+"\"");
+        for(var mesh:meshes) geometry.add("\""+vertices(mesh,false)+"\"");
+        for(var piece:ImpactRubble.PIECES) geometry.add("\""+vertices(piece.faces(),true)+"\"");
         for(int i=0;i<=3*(hit+100);i++) frames.add(frame(i/3f,hit));
         String atlas=Base64.getEncoder().encodeToString(Files.readAllBytes(Path.of(
                 "common/src/main/resources/assets/celestial_nail/textures/entity/celestial_nail.png")));
@@ -120,6 +149,7 @@ public final class ExportNailEffects {
                 .replace("__SIZE__",Integer.toString(VaporNoise.SIZE))
                 .replace("__VAPOR__",Base64.getEncoder().encodeToString(VaporNoise.create()))
                 .replace("__POST__",shader).replace("__PULSES__",pulses.toString())
+                .replace("__RUBBLE__",rubbleFrames()).replace("__ROCK_START__",Integer.toString(meshes.size()))
                 .replace("__GEOMETRY__",geometry.toString()).replace("__FRAMES__",frames.toString())
                 .replace("__HIT__",Float.toString(hit)).replace("__SKY__",Float.toString(SKY));
         Files.writeString(Path.of(args[0]),html);

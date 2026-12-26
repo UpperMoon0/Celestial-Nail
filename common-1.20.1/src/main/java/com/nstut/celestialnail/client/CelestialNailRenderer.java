@@ -66,6 +66,12 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
         }
 
         float fade=visibility;
+        if(impactAge>=0 && impactAge<ImpactRubble.END && crumbleAge<0 && fade>0) {
+            pose.pushPose();
+            pose.translate(0,impactOffset,0);
+            drawRubble(pose.last(),buffers.getBuffer(CelestialNailSkyRender.TYPE),light,impactAge,nail.power(),height,fade);
+            pose.popPose();
+        }
         NailEffects.emit(age,launchAge,impactAge,crumbleAge,height,portalOffset,impactOffset,
                 CinematicSettings.impactMode,(mesh,y,width,length,yaw,alpha)->{
                     pose.pushPose();
@@ -130,11 +136,19 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
         CelestialNailRenderDebug.vertex(alpha);
         if (RenderRegressionHooks.ACTIVE) RenderRegressionHooks.vertices++;
         var surface=NailSurface.sample(face,point,s,t,alpha,age);
-        var normal=face.normal();
+        writeVertex(pose,out,point,face.normal(),surface,light);
+    }
+
+    private static void drawRubble(PoseStack.Pose pose,VertexConsumer out,int light,float age,float power,float height,float fade) {
+        ImpactRubble.emit(age,power,height,fade,(p,n,s)->writeVertex(pose,out,p,n,s,light));
+    }
+
+    private static void writeVertex(PoseStack.Pose pose,VertexConsumer out,CelestialNailMesh.Point point,
+                                    CelestialNailMesh.Point normal,NailSurface.Sample surface,int light) {
         // Match ModelPart/vanilla entities: lightmap, overlay and pose-transformed normal are real attributes.
         out.vertex(pose.pose(), point.x(), point.y(), point.z())
                 .color(surface.red(),surface.green(),surface.blue(),surface.alpha()).uv(surface.u(),surface.v())
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(face.emissive()?LightTexture.FULL_BRIGHT:light)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
                 .normal(pose.normal(),normal.x(),normal.y(),normal.z()).endVertex();
     }
     @Override
