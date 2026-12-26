@@ -5,7 +5,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -14,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererMixin {
     @Unique private boolean celestialNail$renderingNail;
-    @Shadow public abstract boolean isSectionCompiled(BlockPos pos);
 
     @Redirect(method="renderLevel",at=@At(value="INVOKE",
             target="Lnet/minecraft/world/entity/Entity;blockPosition()Lnet/minecraft/core/BlockPos;"))
@@ -29,6 +27,6 @@ public abstract class LevelRendererMixin {
     private boolean celestialNail$visibleAboveBuriedAnchor(LevelRenderer renderer, BlockPos pos) {
         // Keep ordinary entities' terrain check. Nail geometry still depth-tests against terrain,
         // uses its own frustum bounds, and fades at the configured horizontal chunk distance.
-        return celestialNail$renderingNail || isSectionCompiled(pos);
+        return celestialNail$renderingNail || renderer.isSectionCompiled(pos);
     }
 }

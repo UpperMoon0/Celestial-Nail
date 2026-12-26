@@ -189,12 +189,17 @@ public final class CelestialNailEntity extends Entity {
         return distance < range*range;
     }
     public AABB visualBounds() {
-        if(isCrumbling())return new AABB(getX()-nailHeight(),getY()-nailHeight()*3,getZ()-nailHeight(),getX()+nailHeight(),Math.max(getY()+nailHeight(),portalY()),getZ()+nailHeight());
-        if(isImpacting())return new AABB(getX()-768,getY()-power(),getZ()-768,getX()+768,
-                Math.max(getY()+nailHeight(),impactOrigin().y+nailHeight()*5),getZ()+768);
-        double h=nailHeight(), r=h*.65;
-        return new AABB(this.getX()-r, this.getY()-h*.02, this.getZ()-r,
-                this.getX()+r, Math.max(this.getY()+h, portalY()+h*1.4), this.getZ()+r);
+        double h=nailHeight();
+        if(isCrumbling())return new AABB(getX()-h,getY()-h*3,getZ()-h,getX()+h,
+                Math.max(getY()+h*1.25,portalY()+h*CelestialNailVisuals.SIGIL_ABOVE),getZ()+h);
+        if(isImpacting()) {
+            double radius=CelestialNailVisuals.IMPACT_RADIUS;
+            return new AABB(getX()-radius,getY()-power(),getZ()-radius,getX()+radius,
+                    Math.max(getY()+h,impactOrigin().y+CelestialNailVisuals.impactAbove(h)),getZ()+radius);
+        }
+        double r=h*.65;
+        return new AABB(getX()-r,getY()-h*CelestialNailVisuals.LAUNCH_BELOW,getZ()-r,
+                getX()+r,Math.max(getY()+h*1.25,portalY()+h*1.4),getZ()+r);
     }
 
     public boolean launch() {

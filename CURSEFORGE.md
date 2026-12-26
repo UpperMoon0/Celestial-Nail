@@ -8,6 +8,8 @@ Their corruption spreads across your world. They call it “a starter base.”
 
 **You have heard their explanations. Send down the Nail.**
 
+![A glowing Celestial Nail above the forest at dusk](https://raw.githubusercontent.com/UpperMoon0/Celestial-Nail/main/docs/gallery/hover.png)
+
 ## Restore order from above
 
 Open a luminous sky rift and summon a towering Nail of stone and crystal. Leave it floating above the offending settlement while its inhabitants reconsider their relationship with the heavens.
@@ -16,11 +18,33 @@ Then launch it.
 
 The Nail descends, unleashes an expanding destruction wave, and remains embedded in the crater as a lasting monument to your moderation policy.
 
-- **A divine presence:** 72 blocks tall at default scale, with an animated emergence and floating sky portal.
+- **A divine presence:** 72 blocks tall at default scale, with a gold emblem, gathering storm clouds and a blue crystal glow.
 - **Judgment of your choosing:** adjust the Nail’s size independently of its crater radius.
-- **An appropriately dramatic arrival:** a 750 ms cinematic impact sequence for nearby players, a rising dust curtain, a light column, shockwaves, fragments, sound and camera effects.
+- **An appropriately dramatic arrival:** a 750 ms cinematic impact sequence for nearby players, a white burst against black, rolling dust, flying rubble and a delayed boom.
 - **Consequences that persist:** Nails and their impact progress save with the world. An embedded Nail retains a faint crystal resonance and quiet celestial atmosphere nearby.
-- **Mercy, technically:** cancel an active strike with a harmless crumble animation. Previously destroyed terrain remains destroyed. You are a god, not a backup service.
+- **Mercy, technically:** cancel an active strike with a harmless shower of tumbling stone, crystal chips and dust. Previously destroyed terrain remains destroyed. You are a god, not a backup service.
+
+## In game
+
+Captured in Minecraft 1.21.1 with Fabric, Iris and Complementary Reimagined r5.9.3. The clips are silent and shortened. Shaders are optional.
+
+### Summon
+
+A golden emblem opens in the storm. The crystal tip emerges first, then the Nail settles into a blue glow.
+
+![Summoning a Celestial Nail above a forest](https://raw.githubusercontent.com/UpperMoon0/Celestial-Nail/main/docs/gallery/summon.gif)
+
+### Launch and impact
+
+The Nail plunges through the canopy and throws stone above the crater. This clip uses **Reduced** mode. Full mode includes bright flashes.
+
+![The Nail drops into the forest and sends rubble and dust outward](https://raw.githubusercontent.com/UpperMoon0/Celestial-Nail/main/docs/gallery/impact.gif)
+
+### Removal
+
+Removing a Nail breaks it into tumbling stone and crystal. The debris is harmless. Terrain already cleared by the strike stays cleared.
+
+![The Nail breaking apart in a cloud of dust](https://raw.githubusercontent.com/UpperMoon0/Celestial-Nail/main/docs/gallery/crumble.png)
 
 Players can choose Full, Reduced or Off impact presentation and adjust impact and camera-shake intensity, reduce or disable the dust curtain, and turn off the lingering atmosphere in `config/celestial-nail-cinematics.properties`. The impact frame also follows Minecraft's Distortion Effects setting. Restart the client after changing the file.
 
@@ -89,4 +113,4 @@ Created by **NsTut**. Licensed under the **MIT License**.
 
 From 0.1.4, Nails are automatically exempt from Sodium Extras distance culling on Fabric/Forge 1.20.1 and Fabric/NeoForge 1.21.1. Sodium Extras remains optional, user configurations are preserved, and Nail's own distance and frustum checks still apply. No matching Extras 26.1.2 release was listed on 2026-10-02. See the [tested combinations and troubleshooting](https://github.com/UpperMoon0/Celestial-Nail/blob/main/docs/COMPATIBILITY.md#sodium-extras-distance-culling).
 
-The nail uses vanilla entity rendering with lightmap and normal lighting. Crystals remain luminous; portal and impact effects use vanilla emissive rendering. Shader packs control bloom and fog. This replaces the custom core shader that could disappear under shader replacement. The mod does not add dynamic block lighting.
+The Nail uses vanilla entity rendering with full-bright light coordinates and directional shading. The storm, heat distortion and volumetric dust require the OpenGL compositor. Crystals remain luminous; portal and impact effects use vanilla emissive rendering. Shader packs control bloom and fog. This replaces the custom core shader that could disappear under shader replacement. The mod does not add dynamic block lighting.

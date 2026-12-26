@@ -44,7 +44,6 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
         if (CelestialNailRenderDebug.disableDistanceFade()) visibility = 1;
         CelestialNailRenderDebug.render(nail, age, visibility, portalOffset, packedLight);
         float bodyImpactAge=impactAge<0?-1:Math.max(0,impactAge-Math.max(0,crumbleAge));
-        float open=CelestialNailVisuals.opening(age, launchAge)*(crumbleAge<0?1:1-CelestialNailVisuals.smooth(crumbleAge/15));
         float emergence=CelestialNailVisuals.emergence(age);
         if (age >= CelestialNailVisuals.OPEN_TICKS) {
             float unit=height/CelestialNailMesh.HEIGHT;
@@ -54,7 +53,7 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
             pose.pushPose();
             pose.translate(0,offset+bob,0);
             pose.scale(unit,unit,unit);
-            pose.mulPose(Axis.YP.rotationDegrees(launchAge>=0?(age-Math.max(0,bodyImpactAge)-Math.max(0,crumbleAge))*1.4F:(age-Math.max(0,crumbleAge))*.12F));
+            pose.mulPose(Axis.YP.rotationDegrees(NailEffects.yaw(age,launchAge,impactAge,crumbleAge)));
             drawBody(pose.last(),buffers.getBuffer(CelestialNailSkyRender.TYPE),light,ceiling,visibility,crumbleAge,age);
             if(crumbleAge<0 && impactAge<0) {
                 float phase=launchAge>=0?Math.max(0,1-launchAge/24):1-(age%100)/100;
@@ -66,48 +65,27 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
             pose.popPose();
         }
 
-        if(!impact && crumbleAge<0 && age>=CelestialNailVisuals.READY_TICKS) {
-            // Keep the orbit clock continuous through charge, portal closure and descent.
-            float motion=age;
-            pose.pushPose();pose.scale(height,height,height);
-            pose.mulPose(Axis.YP.rotationDegrees(motion*.18F));
-            draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.TYPE),CelestialNailMesh.DEBRIS,light,Float.POSITIVE_INFINITY,visibility);
-            pose.popPose();
-
-        }
-        if(impact && crumbleAge<0 && impactAge>=0) {
-            float columnAlpha=Math.max(0,1-impactAge/28)*visibility;
-            if(columnAlpha>.001F) {
-                pose.pushPose();pose.translate(0,impactOffset,0);pose.scale(height,height*5,height);
-                draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.IMPACT_COLUMN,light,Float.POSITIVE_INFINITY,columnAlpha);
-                pose.popPose();
-            }
-            float radius=com.nstut.celestialnail.CataclysmTimeline.shockRadius(impactAge);
-            float ringAlpha=Math.max(0,1-impactAge/70)*visibility;
-            if(radius>0 && ringAlpha>.001F) {
-                pose.pushPose();pose.translate(0,impactOffset+1,0);pose.scale(radius/.9F,1,radius/.9F);
-                draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.SHOCK_SURFACE,light,Float.POSITIVE_INFINITY,ringAlpha);
-                pose.popPose();
-            }
-        }
-        if (open > .001F) {
+        float fade=visibility;
+        if(impactAge>=0 && impactAge<ImpactRubble.END && crumbleAge<0 && fade>0) {
             pose.pushPose();
-            pose.translate(0,portalOffset,0);
-            float radius=height*.33F*open;
-            pose.scale(radius,radius,radius);
-            pose.mulPose(Axis.YP.rotationDegrees(age*.15F));
-            draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.PORTAL_CORE,light,Float.POSITIVE_INFINITY,visibility);
-            draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.PORTAL_RIM,light,Float.POSITIVE_INFINITY,open*visibility);
-            float haloAlpha=(.23F+.07F*(float)Math.sin(age*.09F))*open;
-            draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.PORTAL_HALO,light,Float.POSITIVE_INFINITY,haloAlpha*visibility);
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(-age*.55F));
-            draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.PORTAL_SPARKS,light,Float.POSITIVE_INFINITY,open*visibility);
-            pose.popPose();
-            float beamAlpha=(.55F+.12F*(float)Math.sin(age*.06F))*open;
-            draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),CelestialNailMesh.PORTAL_BEAM,light,Float.POSITIVE_INFINITY,beamAlpha*visibility);
+            pose.translate(0,impactOffset,0);
+            drawRubble(pose.last(),buffers.getBuffer(CelestialNailSkyRender.TYPE),light,impactAge,nail.power(),height,fade);
             pose.popPose();
         }
+        NailEffects.emit(age,launchAge,impactAge,crumbleAge,height,portalOffset,impactOffset,
+                CinematicSettings.impactMode,(mesh,y,width,length,yaw,alpha)->{
+                    pose.pushPose();
+                    pose.translate(0,y,0);
+                    if(NailEffects.sigil(mesh)) {
+                        pose.mulPose(net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
+                        pose.mulPose(Axis.XP.rotationDegrees(90));
+                    }
+                    pose.scale(width,length,width);
+                    pose.mulPose(Axis.YP.rotationDegrees(yaw));
+                    draw(pose.last(),buffers.getBuffer(CelestialNailSkyRender.EFFECT),
+                                mesh,light,Float.POSITIVE_INFINITY,alpha*fade);
+                    pose.popPose();
+                });
         if (!impact && age >= CelestialNailVisuals.READY_TICKS) super.render(nail, entityYaw, partialTick, pose, buffers, packedLight);
     }
     private static CelestialNailMesh.Face effectFace(CelestialNailMesh.Face f,int material) {
@@ -158,11 +136,19 @@ public final class CelestialNailRenderer extends EntityRenderer<CelestialNailEnt
         CelestialNailRenderDebug.vertex(alpha);
         if (RenderRegressionHooks.ACTIVE) RenderRegressionHooks.vertices++;
         var surface=NailSurface.sample(face,point,s,t,alpha,age);
-        var normal=face.normal();
+        writeVertex(pose,out,point,face.normal(),surface,light);
+    }
+
+    private static void drawRubble(PoseStack.Pose pose,VertexConsumer out,int light,float age,float power,float height,float fade) {
+        ImpactRubble.emit(age,power,height,fade,(p,n,s)->writeVertex(pose,out,p,n,s,light));
+    }
+
+    private static void writeVertex(PoseStack.Pose pose,VertexConsumer out,CelestialNailMesh.Point point,
+                                    CelestialNailMesh.Point normal,NailSurface.Sample surface,int light) {
         // Match ModelPart/vanilla entities: lightmap, overlay and pose-transformed normal are real attributes.
         out.vertex(pose.pose(), point.x(), point.y(), point.z())
                 .color(surface.red(),surface.green(),surface.blue(),surface.alpha()).uv(surface.u(),surface.v())
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(face.emissive()?LightTexture.FULL_BRIGHT:light)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
                 .normal(pose.normal(),normal.x(),normal.y(),normal.z()).endVertex();
     }
     @Override

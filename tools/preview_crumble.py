@@ -8,19 +8,21 @@ from PIL import Image,ImageDraw
 root=Path(__file__).resolve().parents[1]
 jhome=Path(os.environ.get('JAVA_HOME',str(Path.home()/'.gradle/jdks/jetbrains_s_r_o_-21-amd64-windows.2')))
 java=jhome/'bin/java.exe';javac=jhome/'bin/javac.exe'
-sources=[root/'common/src/main/java/com/nstut/celestialnail/CelestialNailVisuals.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailMesh.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailFracture.java',root/'tools/ExportNailFracture.java']
+sources=[root/'common/src/main/java/com/nstut/celestialnail/CelestialNailVisuals.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailMesh.java',root/'common/src/main/java/com/nstut/celestialnail/client/CelestialNailFracture.java',root/'common/src/main/java/com/nstut/celestialnail/client/ImpactRubble.java',root/'common/src/main/java/com/nstut/celestialnail/client/NailSurface.java',root/'tools/ExportNailFracture.java']
 subprocess.run([str(javac),'-d',str(root/'build/preview-model'),*map(str,sources)],check=True)
 binary=root/'build/fracture-frames.bin'
 subprocess.run([str(java),'-cp',str(root/'build/preview-model'),'ExportNailFracture',str(binary)],check=True)
 env=runpy.run_path(str(root/'tools/preview_crystal_shader.py'))
 ctx,program,moderngl=env['ctx'],env['program'],env['moderngl']
-raw=binary.read_bytes();frames,faces=struct.unpack('>ii',raw[:8]);data=np.frombuffer(raw[8:],dtype='>f4').reshape(frames,1+faces*15)
+raw=binary.read_bytes();frames,faces=struct.unpack('>ii',raw[:8])
+uv_end=8+faces*32
+data=np.frombuffer(raw[uv_end:],dtype='>f4').reshape(frames,1+faces*15)
 base=data[0,1:].reshape(faces,15);materials=base[:,0].astype(int);shade=base[:,1]
-uv=np.array([(0,0),(1,0),(1,1),(0,0),(1,1),(0,1)],dtype='f4')
+uv=np.frombuffer(raw[8:uv_end],dtype='>f4').reshape(faces,4,2)[:,[0,1,2,0,2,3]]
 seed=np.mod((np.array(base[:,3]*np.float32(17)+base[:,4]*np.float32(31)+base[:,5]*np.float32(47),dtype='f4').view('u4')&0x7fffffff),251)
 vertex=np.zeros((faces,6,9),dtype='f4');vertex[:,:,3:6]=shade[:,None,None];vertex[:,:,6]=1
-vertex[:,:,7]=(materials[:,None]*16+.5+uv[None,:,0]*15)/128;vertex[:,:,8]=(.5+uv[None,:,1]*15)/16
-crystal=np.isin(materials,[3,4,6]);vertex[crystal,:,7]=2+materials[crystal,None]+uv[None,:,0]*.9;vertex[crystal,:,8]=seed[crystal,None]+uv[None,:,1]*.9
+vertex[:,:,7]=(materials[:,None]*627+.5+uv[:,:,0]*626)/5016;vertex[:,:,8]=(.5+uv[:,:,1]*626)/627
+crystal=np.isin(materials,[3,4,6]);vertex[crystal,:,7]=2+materials[crystal,None]+uv[crystal,:,0]*.9;vertex[crystal,:,8]=seed[crystal,None]+uv[crystal,:,1]*.9
 vbo=ctx.buffer(vertex.tobytes());vao=ctx.vertex_array(program,[(vbo,'3f 4f 2f','Position','Color','UV0')])
 size=(640,800);fbo=ctx.simple_framebuffer(size);fbo.use();ctx.enable(moderngl.DEPTH_TEST|moderngl.BLEND)
 a=math.radians(198);c,s=math.cos(a),math.sin(a);extent=6.5;center=1.35;w=extent*size[0]/size[1]

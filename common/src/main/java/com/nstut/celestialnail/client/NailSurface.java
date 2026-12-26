@@ -14,8 +14,9 @@ public final class NailSurface {
 
     public static Sample sample(Face face,Point point,float s,float t,float alpha,float age) {
         int material=face.material();
-        int tile=material>=8?6:material;
-        float u=(tile*16+.5F+s*15)/128F, v=(.5F+t*15)/16F;
+        int tile=material>=CelestialNailMesh.PEARL || material==8 ? 7 : material==9 ? 6 : material;
+        int size = CelestialNailMesh.TILE;
+        float u=(tile*size+.5F+s*(size-1))/(8*size), v=(.5F+t*(size-1))/size;
         float red=1,green=1,blue=1;
         if(age>=0 && (material==3 || material==4 || material==6)) {
             // A restrained per-entity glint; RGB remains tint, never an encoded animation clock.
@@ -29,7 +30,19 @@ public final class NailSurface {
             float radius=(float)Math.hypot(point.x(),point.z());
             float edge=(float)Math.exp(-Math.pow((radius-.90)/.016,2));
             alpha*=.08F+.48F*edge;
-            red=.35F+.43F*edge;green=.75F+.21F*edge;blue=1;
+            red=1;green=.72F+.26F*edge;blue=.30F+.47F*edge;
+        } else if(material==CelestialNailMesh.PEARL) {
+            green=.94F;blue=.77F;
+        } else if(material==CelestialNailMesh.AMBER) {
+            green=.71F;blue=.26F;
+        } else if(material==CelestialNailMesh.BRONZE) {
+            red=.36F;green=.25F;blue=.16F;
+        } else if(material==CelestialNailMesh.AUREOLE) {
+            green=.74F;blue=.34F;alpha*=.13F;
+        } else if(material==CelestialNailMesh.FIRE) {
+            float hot=(float)Math.exp(-point.y()*6);
+            green=.52F+.47F*hot;blue=.12F+.82F*hot;
+            alpha*=.12F+.88F*hot;
         } else if(material==9) {
             float distance=point.y()/CelestialNailMesh.HEIGHT-age+(seed(face)-.5F)*.075F;
             float front=(float)Math.exp(-Math.pow(distance/.023F,2));

@@ -22,7 +22,8 @@ vec4 crystal(vec2 encoded, vec4 data) {
  vec2 inner=uv+(eye.xy*.055)*(.4+.6*(1.0-facing));
  float flow=sin(inner.y*9.0+sin(inner.x*7.0+phase)*.65-phase*2.0+seed*6.28);
  float caustic=pow(.5+.5*sin(inner.x*14.0+inner.y*8.0+phase*2.0+seed*9.0),12.0);
- vec3 base=texture(Sampler0,vec2((material*16.0+.5+uv.x*15.0)/128.0,(.5+uv.y*15.0)/16.0)).rgb;
+ vec2 atlas=vec2(textureSize(Sampler0,0));
+ vec3 base=texture(Sampler0,(vec2(material*atlas.y,0.0)+.5+uv*(atlas.y-1.0))/atlas).rgb;
  vec3 rgb=base*data.r*(.77+.10*flow)+vec3(.02,.12,.19)*caustic+vec3(.08,.20,.24)*rim;
  // A broad, restrained reflection slides with the camera, beneath the crisp star.
  float sheen=exp(-pow((inner.x*.7+inner.y-.72-.18*sin(phase+seed*6.28)-eye.x*.18)/.10,2.0));

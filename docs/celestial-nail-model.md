@@ -1,20 +1,24 @@
 # Celestial Nail entity model
 
-The reference is interpreted as an 72-block-tall Minecraft entity at scale 1. Its point stays at the entity origin; all dimensions scale uniformly, including culling bounds, crystal shards and the portal.
+The Nail stands 72 blocks tall at scale 1. The crystal point anchors the model at the entity origin. The body, orbiting cube shards and portal scale together.
 
-The shared, baked mesh includes an octagonal ivory shaft, raised gold arrises, cyan channels, framed diamond clasps, intersecting pointed arches, faceted lancet windows, a stepped crown collar, eight crown windows, and three asymmetric swept petals with inset panels and underside ribs. Three staggered layers of dark stone fragments surround a triangulated cyan crystal heart. Fifteen small crystal shards rotate separately around the point.
+The Chasm sequence in [Stone and Contracts at 1:04](https://www.youtube.com/watch?v=LpIv4B5oSlc&t=64s) informed the proportions, stepped collar, chipped crest and exposed blue point. The [activation cutscene at 1:16](https://www.youtube.com/watch?v=tRXH_pFzxOA&t=76s) shows the window and diamond pattern from another angle. The crest profile and hidden fractures are interpretations. The mesh uses eight flat shaft panels, a flared collar with interwoven beveled bands, a ribbed overhang and a smooth pixel palette shared across all five loader targets.
 
-The atlas contains five original 16 × 16 pixel material swatches. Stone and metal use vanilla lightmap coordinates and pose-transformed normals; crystals and blue seams retain full-bright light coordinates. Portal and impact overlays use vanilla translucent emissive rendering. Bloom depends on the player's shaders. Geometry is built once, then shared by all entities and all five loader targets. There are 7,590 quads in the nail including triangles encoded as quads for Minecraft's entity buffer. The renderer expands culling bounds to include the petals and orbiting shards.
+## Texture scale
+
+The generator packs the four 627 × 627 quadrants of `tools/nail-materials.png` at their supplied resolution. The blue channel uses a deeper azure palette while keeping the source pixel pattern. The 5,016 × 627 atlas includes highlighted glass and the three effect tiles. Each source texel spans 1/480 of a local model unit, about 0.020 blocks at the default height. Broad clusters of similar colors form the visible pixel pattern. Each facet gets two perpendicular unit axes, with the texture origin snapped to a whole pixel. Long facets are subdivided during baking to stay within one 627 × 627 tile. Clipped surfaces interpolate these coordinates. Fragments retain the original exterior mapping as they move and use the same scale on the cut surfaces.
+
+The mesh uses 6,373 quads including the fifteen orbiting shards and triangles encoded as quads. Compare the [previous design](celestial-nail-model-before.png) with the current export below.
 
 ![Offline mesh preview](celestial-nail-model-preview.png)
 
-This preview rasterizes the actual mesh and texture, but does not simulate Minecraft's shaders or world lighting. The fluid and scale behavior was also tested in a live NeoForge 1.21.1 dedicated server. In-game visual appearance and audio playback still need a client check.
+The preview rasterizes the exported mesh, UVs and atlas under neutral lighting. In-game lighting, bloom and shader compatibility need a client check.
 
 ## Portal
 
 ![Portal sequence](celestial-portal-sequence.png)
 
-The four-point aperture has a dark interior, layered emissive rims, counter-rotating crystal motes and long tapered light rays. Its opening, seven-second emergence and closing animation use the synchronized world clock. The anchor is 1.5 nail heights above the command tip, leaving 36 blocks of clearance over a default 72-block nail once it settles. The ten-second opening sound fades out over its last two seconds. The nail mesh is clipped against the aperture during emergence. On launch the portal collapses before descent; its position does not follow the falling entity.
+The [storm and impact sequence](nail-effects.md) opens with three overlapping gold loops inside a luminous rim inside a swirling bank of dark vapor. Its opening, seven-second emergence and closing animation use the synchronized world clock. The anchor is 1.5 nail heights above the command tip, leaving 36 blocks of clearance over a default 72-block nail once it settles. The ten-second opening sound fades out over its last two seconds. The nail mesh is clipped against the aperture during emergence. On launch the portal collapses before descent; its position does not follow the falling entity.
 
 ## Verification
 
@@ -36,5 +40,3 @@ The preview uses the Windows Segoe UI font. The texture generator and preview to
 ## Live fluid regression
 
 `neoforge-1.21.1:runSmokeServer` starts an isolated development server in `neoforge-1.21.1/run/portal-smoke`. Configure that disposable server with local RCON and `level-name=fluid-scale-test`, then run `python tools/smoke_nail.py`. The script deliberately refuses other world names, exercises default/custom scaling and premature launch rejection, destroys a test reservoir of water/lava/waterlogged blocks, verifies the 1,053-cell cleared volume and outside-fluid preservation, then shuts down the test server. It does not touch a player world.
-
-To regenerate the portal contact sheet, compile `tools/ExportPortalScene.java` with the shared mesh, clipper and visual-timeline classes, export its output to `build/portal-scene.txt`, then run `python tools/preview_portal.py`.

@@ -19,12 +19,19 @@ public final class NailMeshClipper {
             float max=Math.max(Math.max(face.a().y(),face.b().y()),Math.max(face.c().y(),face.d().y()));
             float min=Math.min(Math.min(face.a().y(),face.b().y()),Math.min(face.c().y(),face.d().y()));
             if(min>ceiling || max<floor) continue;
+            float au=face.u(face.a(),0), av=face.v(face.a(),0);
+            float bu=face.u(face.b(),1), bv=face.v(face.b(),0);
+            float cu=face.u(face.c(),1), cv=face.v(face.c(),1);
+            float du=face.u(face.d(),0), dv=face.v(face.d(),1);
             if(max<=ceiling && min>=floor) {
-                sink.vertex(face,face.a(),0,0); sink.vertex(face,face.b(),1,0);
-                sink.vertex(face,face.c(),1,1); sink.vertex(face,face.d(),0,1);
+                sink.vertex(face,face.a(),au,av);
+                sink.vertex(face,face.b(),bu,bv);
+                sink.vertex(face,face.c(),cu,cv);
+                sink.vertex(face,face.d(),du,dv);
                 continue;
             }
-            List<Vertex> input=List.of(new Vertex(face.a(),0,0),new Vertex(face.b(),1,0),new Vertex(face.c(),1,1),new Vertex(face.d(),0,1));
+            List<Vertex> input=List.of(new Vertex(face.a(),au,av),new Vertex(face.b(),bu,bv),
+                    new Vertex(face.c(),cu,cv),new Vertex(face.d(),du,dv));
             List<Vertex> clipped=clip(clip(input,ceiling,false),floor,true);
             for(int i=1;i<clipped.size()-1;i++) {
                 Vertex a=clipped.get(0),b=clipped.get(i),c=clipped.get(i+1);

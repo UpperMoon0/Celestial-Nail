@@ -11,10 +11,18 @@ public abstract class GameRendererMixin {
  @Inject(method="close",at=@At("HEAD"))
  private void celestial$closeCinematic(CallbackInfo ci) {com.nstut.celestialnail.client.ProceduralCinematicPass.close();}
 
+ // Snapshot the exact world matrices before shader loaders switch to their hand projection.
+ @Unique private final org.joml.Matrix4f celestial$world=new org.joml.Matrix4f();
+ @ModifyArgs(method="renderLevel",at=@At(value="INVOKE",
+  target="Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V"))
+ private void celestial$worldMatrices(org.spongepowered.asm.mixin.injection.invoke.arg.Args args) {
+  org.joml.Matrix4f view=args.get(5),projection=args.get(6);
+  celestial$world.set(projection).mul(view).invert();
+ }
  @Inject(method="renderLevel",at=@At(value="INVOKE",shift=At.Shift.AFTER,
   target="Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V"))
  private void celestial$captureCinematic(net.minecraft.client.DeltaTracker delta,CallbackInfo ci) {
-  com.nstut.celestialnail.client.CelestialNailCinematics.capture(delta.getGameTimeDeltaPartialTick(false));
+  com.nstut.celestialnail.client.CelestialNailCinematics.capture(delta.getGameTimeDeltaPartialTick(false),celestial$world);
  }
 
  @Inject(method="render",at=@At("HEAD"))

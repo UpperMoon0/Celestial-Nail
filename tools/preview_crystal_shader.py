@@ -27,13 +27,13 @@ meta=dict(item.split('=') for item in header[2:].split());height=float(meta['hei
 rows=np.loadtxt(meshfile,dtype=np.float32)
 verts=[];pulseverts=[]
 for face_index,row in enumerate(rows):
-    mat,shade=int(row[0]),float(row[1]);points=row[2:].reshape(4,3)
+    mat,shade=int(row[0]),float(row[1]);points=row[2:14].reshape(4,3)
     seed=(struct.unpack('I',np.float32(points[0,0]*np.float32(17)+points[0,1]*np.float32(31)+points[0,2]*np.float32(47)).tobytes())[0]&0x7fffffff)%251
     normal=np.cross(points[1]-points[0],points[2]-points[0]);normal/=max(np.linalg.norm(normal),1e-12)
     for i in [0,1,2,0,2,3]:
-        u,v=[(0,0),(1,0),(1,1),(0,1)][i]
+        u,v=row[15:23].reshape(4,2)[i] if len(row)>=23 else [(0,0),(1,0),(1,1),(0,1)][i]
         if mat in (3,4,6):uv=(2+mat+u*.9,seed+v*.9)
-        else:uv=((mat*16+.5+u*15)/128,(.5+v*15)/16)
+        else:uv=((mat*627+.5+u*626)/5016,(.5+v*626)/627)
         verts.append([*points[i],shade,shade,shade,1,*uv])
         if face_index<body_count and mat>=3:
             p=points[i]+normal*.002
@@ -88,7 +88,7 @@ vs=vs.replace('texCoord0=UV0;', '''texCoord0=UV0;
  if(UV0.x < -3.5 && UV0.x > -5.5)texCoord0.y=1.0-mod(PreviewAge,100.0)/100.0;''')
 fs=shader(assets/'minecraft/shaders/core/celestial_nail_sky.fsh').replace('#version 150','#version 300 es\nprecision highp float;')
 b64=lambda data:base64.b64encode(data).decode('ascii')
-data={'vertex':vs,'fragment':fs,'model':b64(vertices.tobytes()),'pulse':b64(pulse_vertices.tobytes()),'atlas':b64(teximage.tobytes())}
+data={'vertex':vs,'fragment':fs,'model':b64(vertices.tobytes()),'pulse':b64(pulse_vertices.tobytes()),'size':teximage.size,'atlas':b64(teximage.tobytes())}
 html=(ROOT/'tools/nail_shader_preview.html').read_text(encoding='utf-8-sig').replace('__PREVIEW_DATA__',json.dumps(data))
 (out/'preview.html').write_text(html,encoding='utf-8')
 print('Animation, camera, pulse and loop checks passed. Offline viewer:',out/'preview.html')

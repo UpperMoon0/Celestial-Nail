@@ -175,6 +175,7 @@ public final class LiveRenderRegression implements RenderRegressionHooks.Driver 
         setupStarted = true;
         stage = 0; waited = 0; maxCameraYawDelta = maxCameraPitchDelta = 0;
         RenderRegressionHooks.hideNail = !cinematicScene() || delayedImpact() || isolatedDust() || sequenceOnly();
+        RenderRegressionHooks.isolateImpact=cinematicScene();
         RenderRegressionHooks.hideCinematics = true;
         float height = CelestialNailVisuals.height(scene.scale);
         int fixturePower=scene.name.contains("dust")?32:4;
